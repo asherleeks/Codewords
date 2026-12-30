@@ -14,6 +14,10 @@ Ten codeword puzzles (cipher crosswords) to play in the browser: one plain, thre
 
 Open `index.html` in a browser. To put it online with GitHub Pages, go to Settings, then Pages, and deploy from the `main` branch, folder `/ (root)`.
 
+## Changing anything
+
+When you change `style.css`, `puzzles.js` or `app.js`, raise the `?v=` number after all three in `index.html`. Otherwise people who have visited before can get the new page with their saved copy of the old files, and it breaks.
+
 ## Adding a puzzle
 
 Each entry in `PUZZLES` in `puzzles.js` has:
