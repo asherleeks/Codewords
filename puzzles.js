@@ -1,22 +1,4 @@
 // The puzzles. README.md explains each field.
-const SETS = [
-  {
-    "id": "mystery",
-    "name": "Mystery themes",
-    "about": "About half the words share a hidden theme. Guess it from a list of sixteen. Mystery 1 is the gentlest puzzle here."
-  },
-  {
-    "id": "themed",
-    "name": "Themed",
-    "about": "You know the theme before you start."
-  },
-  {
-    "id": "plain",
-    "name": "No theme",
-    "about": "A plain codeword, as in the newspaper."
-  }
-];
-
 const THEMES = [
   "Ancient Egypt",
   "Ancient Greece",
@@ -39,10 +21,8 @@ const THEMES = [
 const PUZZLES = [
   {
     id: "mystery-1",
-    set: "mystery",
     name: "Mystery 1",
-    icon: "1",
-    level: "Gentle, four starters",
+    level: "Gentle",
     about: "12 of the 26 words are on theme.",
     given: {"2": "L", "10": "N", "25": "R", "1": "T"},
     key: "WFJESkdCU1lNSUNPSFZLUE5RQVVXWkVGTFQ=",
@@ -65,10 +45,8 @@ const PUZZLES = [
   },
   {
     id: "mystery-2",
-    set: "mystery",
     name: "Mystery 2",
-    icon: "2",
-    level: "Fairly gentle, three starters",
+    level: "Fairly gentle",
     about: "11 of the 26 words are on theme.",
     given: {"8": "L", "14": "S", "2": "H"},
     key: "SVRVR1JLQ0FYUEZEU1daTU9FTFlKTlZRSEI=",
@@ -91,10 +69,8 @@ const PUZZLES = [
   },
   {
     id: "mystery-3",
-    set: "mystery",
     name: "Mystery 3",
-    icon: "3",
-    level: "Medium, two starters",
+    level: "Medium",
     about: "13 of the 26 words are on theme.",
     given: {"16": "S", "26": "C"},
     key: "Q0VaUVVPUk1KRFNWUFRBR0xIV0ZYSUJOWUs=",
@@ -117,10 +93,8 @@ const PUZZLES = [
   },
   {
     id: "mystery-4",
-    set: "mystery",
     name: "Mystery 4",
-    icon: "4",
-    level: "Hard, one starter",
+    level: "Hard",
     about: "10 of the 26 words are on theme.",
     given: {"5": "M"},
     key: "T1JCTkNaUEhEWUpLR1FMVUFGVFNXTVhJVkU=",
@@ -143,10 +117,8 @@ const PUZZLES = [
   },
   {
     id: "mystery-5",
-    set: "mystery",
     name: "Mystery 5",
-    icon: "5",
-    level: "Harder, one starter",
+    level: "Harder",
     about: "11 of the 26 words are on theme.",
     given: {"4": "P"},
     key: "UUJVWktSVk1USkRDSEFMWU5XRkVTWFBJT0c=",
@@ -169,10 +141,8 @@ const PUZZLES = [
   },
   {
     id: "mystery-6",
-    set: "mystery",
     name: "Mystery 6",
-    icon: "6",
-    level: "Fiendish, no starters at all",
+    level: "Fiendish",
     about: "11 of the 26 words are on theme.",
     given: {},
     key: "VlJZV0xCUUdaRVhLSlNPTkZBRElVVEhDUE0=",
@@ -195,10 +165,8 @@ const PUZZLES = [
   },
   {
     id: "viruses",
-    set: "themed",
     name: "Viruses",
-    icon: "V",
-    level: "Hard, two starters",
+    level: "Hard",
     about: "14 of the 26 words are on theme, one of them a proper name.",
     given: {"12": "L", "20": "H"},
     key: "SUpWWEZVSEVUV1NCWkRMUEFHQ05RS1lPTVI=",
@@ -220,10 +188,8 @@ const PUZZLES = [
   },
   {
     id: "social-evolution",
-    set: "themed",
     name: "Social evolution",
-    icon: "S",
-    level: "Medium, two starters",
+    level: "Medium",
     about: "11 of the 27 words are on theme.",
     given: {"18": "L", "19": "D"},
     key: "S0VNVUJDUkRMVkdBUVBYTlNaVE9ZSElXRko=",
@@ -245,10 +211,8 @@ const PUZZLES = [
   },
   {
     id: "games",
-    set: "themed",
     name: "Games",
-    icon: "G",
-    level: "Fairly gentle, two starters",
+    level: "Fairly gentle",
     about: "14 of the 26 words are on theme.",
     given: {"9": "P", "7": "M"},
     key: "RFRXVVFISVlKQ09FWEtHTEJQWk1WRlNSQU4=",
@@ -270,10 +234,8 @@ const PUZZLES = [
   },
   {
     id: "plain",
-    set: "plain",
     name: "Everyday words",
-    icon: "E",
-    level: "Medium, two starters",
+    level: "Medium",
     about: "No theme this time.",
     given: {"3": "C", "20": "N"},
     key: "UFZTVEpPTkZMSFVBR1lEUUtFWEJXSU1DUlo=",

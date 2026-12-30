@@ -12,20 +12,11 @@
 <body>
 
 <main id="home">
-  <section class="intro">
+  <header>
     <h1 aria-label="Codewords"><span id="title" aria-hidden="true"></span></h1>
-    <p class="big">Every number stands for a letter. Work out which.</p>
-    <p>Look at the title: both Ds are 4 and both Os are 15. A codeword is a whole crossword like that, with no clues. The same number is always the same letter, and all 26 letters are used.</p>
-    <h2>How to start</h2>
-    <ul>
-      <li>Most puzzles give you a few letters. Look for the word they fill in most.</li>
-      <li>Repeats are a gift. A double number near the end of a word is often LL, SS or EE.</li>
-      <li>Tap a square, then a letter. It goes in everywhere that number appears.</li>
-      <li>Stuck? Check shows what's wrong, and Reveal gives you one letter.</li>
-    </ul>
-    <p>Your progress is saved on this device. If you prefer pencil and paper, each puzzle has a Print button.</p>
-  </section>
-  <section class="sets" id="sets"></section>
+    <button id="hide" role="switch" aria-checked="false"><i></i>Hide the starters</button>
+  </header>
+  <nav id="wall" aria-label="Puzzles"></nav>
 </main>
 
 <main id="play" hidden>

@@ -19,14 +19,15 @@ Open `index.html` in a browser. To put it online with GitHub Pages, go to Settin
 Each entry in `PUZZLES` in `puzzles.js` has:
 
 - `id`: used in the link, so `mystery-3` opens at `#mystery-3`
-- `set`: which group it's listed under
-- `name`, `level`, `about`, `icon`: the text shown
+- `name`, `level`, `about`: the text shown
 - `given`: the starter letters, by number
 - `key`: the 26 answer letters in reverse number order, in base64
 - `grid`: 13 rows of 13 numbers, with 0 for a black square
 - `secret` (mystery puzzles only): base64 of `[theme, squares]`, where `theme` is a position in `THEMES` and `squares` lists the cells of the theme words as `row * 13 + column`
 
 The base64 is only there so that nobody reads an answer by accident. It isn't secure, and doesn't need to be.
+
+The front page has a switch to hide the starters. Every puzzle has only one solution even without them.
 
 Colours follow the order of the list, in the `data-p` rules at the top of `style.css`.
 
