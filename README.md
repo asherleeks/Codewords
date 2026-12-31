@@ -32,7 +32,7 @@ The base64 only stops anyone reading an answer by accident. A day's puzzles aren
 `src/ranker.js` does this, the first time anyone opens the site each week (weeks start on Monday).
 
 1. `learn` compares everybody's ratings and times with what it expected. It allows for some people being quicker, or harsher, than others, and for themes that turn out harder or easier than they look.
-2. `plan` picks 21 puzzles. No word comes up twice in a day. No two themes in a day are related, such as authors and literature, and the closest pairs aren't on neighbouring days either. A theme rests for at least five days. The six suspects come from six different categories, and none can be ruled out because it came up recently. After that, it aims for steady difficulty, few repeated words over any seven days, and an even spread of themes.
+2. `plan` picks 21 puzzles. No word comes up twice in a day. No two themes in a day are related, such as authors and literature, and the closest pairs aren't on neighbouring days either. A theme rests for at least five days. The six suspects come from six different categories, and none can be ruled out because it came up recently. After that, it aims for steady difficulty, few repeated words over any seven days, and an even spread of themes. Christmas only comes up from December to Twelfth Night.
 
 Once a week has been picked it doesn't change. When the pool runs low the site stops adding days, and the family page says when that will be.
 

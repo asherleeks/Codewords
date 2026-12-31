@@ -242,33 +242,43 @@ async function pageRoutes(id) {
 
 // The examples are words that aren't in any puzzle yet, so they give nothing away.
 const FAIR = {
-  "Ancient Egypt": "Gods, rulers and places are in, such as OSIRIS. So are ordinary words, such as PAPYRUS.",
-  "Ancient Greece": "Ordinary words, such as LABYRINTH and HUBRIS, and mythical creatures. No named gods, people or places.",
+  "Anatomy": "Bones, muscles, organs and everyday parts of the body, such as TENDON and SKULL.",
+  "Ancient Egypt": "Gods, rulers and places are in, such as OSIRIS. So are ordinary words, such as EMBALM.",
+  "Ancient Greece": "Ordinary words, such as TYRANT and HUBRIS, and mythical creatures. No named gods, people or places.",
   "Ancient Rome": "Ordinary words and Roman titles, such as BASILICA and TRIBUNE. No named gods, people or places.",
+  "Architecture": "Parts of buildings, types of building and styles, such as BUTTRESS and DORIC. No named buildings or architects.",
   "Artists": "Surnames of painters and sculptors, mostly ones that are ordinary words too, such as PIPER and PALMER.",
+  "Astronomy": "Things in the sky and how we describe them, such as PULSAR. Planets, moons, constellations and stars are in, such as SATURN and ORION.",
   "Authors": "Surnames of well-known writers, mostly ones that are ordinary words too, such as BURNS and WELLS.",
   "Ballet": "Steps, clothes, music and people, including the French terms, such as PIROUETTE.",
   "Biology": "Anything from a school or university course, such as OSMOSIS, from molecules up to whole animals.",
   "Birds": "Any bird, plus words to do with birds. British ones come up most, such as CURLEW.",
   "British history": "People, places and battles are in, such as NELSON and AGINCOURT. So are ordinary words, such as MONASTERY.",
   "Chemistry": "Elements, lab kit and kinds of chemical, such as KRYPTON and ALKALI. No symbols.",
+  "Christmas": "Food, decorations, carols and stories, such as TINSEL and WREATH. Reindeer and characters are in, such as VIXEN. It only comes up from December to Twelfth Night.",
   "Cocktails": "Named drinks, ingredients and bar kit, such as MIMOSA and GARNISH.",
   "Composers": "Surnames, mostly ones that are ordinary words too, such as PART (Arvo Pärt) and MONK (Thelonious). Accents are left off.",
+  "Cooking": "Techniques, kitchen kit and things you make along the way, such as SIMMER and COLANDER. Not ingredients in general.",
   "Current affairs": "Words you’d hear on the news, such as BALLOT. No named people, parties or countries.",
+  "Explorers": "Surnames of explorers by land, sea, ice and space, mostly ones that are ordinary words too, such as PARK and SCOTT.",
   "Literature": "Genres and technical terms, such as SONNET. Famous characters and one-word titles are in too.",
+  "London": "Areas, stations, landmarks and London life, such as CAMDEN and MONUMENT.",
   "Maps and exploration": "Map-reading, ships and travel, such as COMPASS. No named explorers or countries.",
   "Maths": "Shapes, kinds of number and technical terms, such as COSINE. No named mathematicians.",
   "Mountains and ice": "Landforms, weather, wildlife and climbing kit, such as SUMMIT and PITON. No named mountains.",
+  "Musical terms": "Notes, tempos, forms and voices, in English and Italian, such as VIVACE and SONATA. No composers or titles.",
+  "Mythology": "Gods, heroes, creatures and objects from any mythology, such as MEDUSA and TRIDENT. Names are in.",
   "Philosophers": "Surnames, with ones that are ordinary words too where possible, such as BACON.",
   "Philosophy": "Ideas and schools of thought, with a little Greek and Latin, such as NIHILISM and QUALIA. No named philosophers, but words made from their names count.",
   "Physics": "Particles, forces and kit, such as PENDULUM. Units count even if they’re named after someone, such as KELVIN.",
-  "Poker": "Slang counts, so watch for everyday words with a second meaning, such as RIVER and WHALE.",
+  "Poker": "Slang counts, so watch for everyday words with a second meaning, such as FLUSH and WHALE.",
   "Political economy": "Money, trade, work and the state, such as TARIFF and MONOPOLY. No named economists or countries.",
-  "Politicians": "Surnames from any party, country or century, mostly ones that are ordinary words too, such as FORD and REEVES.",
+  "Politicians": "Surnames from any party, country or century, mostly ones that are ordinary words too, such as HOLT and REEVES.",
   "Psychology": "Feelings, conditions, experiments and parts of the brain, such as ILLUSION. No named psychologists.",
   "Rivers and coasts": "Landforms, boats and things people build by water, such as ESTUARY and SLUICE. No named rivers or seas.",
-  "Scientists": "Surnames, mostly ones that are ordinary words or units too, such as BELL and KELVIN.",
+  "Scientists": "Surnames, mostly ones that are ordinary words or units too, such as BANKS and KELVIN.",
   "Sea life": "Fish, mammals, shellfish, seaweed and their body parts, such as PORPOISE.",
+  "Shakespeare’s characters": "First names, surnames and nicknames from any of the plays, mostly ones that are ordinary words too, such as PUCK and PISTOL.",
   "Trees and woodland": "Kinds of tree, parts of a tree, timber, and what lives in a wood, such as HAWTHORN.",
   "Volcanoes and rocks": "Rocks, minerals, gemstones and eruptions, such as BASALT.",
   "Wine": "Grapes, regional wines, bottles and tasting words, such as MERLOT and CHIANTI.",
@@ -276,7 +286,7 @@ const FAIR = {
 function fairGame(q) {
   const list = l => `<dl>${l.map(t => `<div><dt>${t}</dt><dd>${FAIR[t]}</dd></div>`).join('')}</dl>`, six = q?.options?.filter(t => FAIR[t]).sort() || [], rest = Object.keys(FAIR).filter(t => !six.includes(t));
   $('rules').innerHTML = `<div class="fair"><h2 id="rulestitle">What’s fair game?</h2>
-    <ul><li>Ordinary English words with British spelling, four to nine letters long.</li><li>No abbreviations, hyphens, apostrophes or two-word answers. Accents are left off.</li><li>No word comes up twice on the same day, and the six suspects always come from six different categories.</li><li>Gentle puzzles start you off with three letters, Medium with two and Hard with one. Each has only one answer, checked by computer.</li><li>Plain plurals and past tenses, such as CATS and WALKED, hardly ever come up.</li><li>Proper names only appear in Ancient Egypt, British history, Literature and the six themes about people (artists, authors, composers, philosophers, politicians and scientists). The puzzle tells you at the top if it has any that aren’t ordinary words as well.</li></ul>
+    <ul><li>Ordinary English words with British spelling, four to nine letters long.</li><li>No abbreviations, hyphens, apostrophes or two-word answers. Accents are left off.</li><li>No word comes up twice on the same day, and the six suspects always come from six different categories.</li><li>Gentle puzzles start you off with three letters, Medium with two and Hard with one. Each has only one answer, checked by computer.</li><li>Plain plurals and past tenses, such as CATS and WALKED, hardly ever come up.</li><li>Proper names only appear in Ancient Egypt, Astronomy, British history, Christmas, Literature, London, Mythology and the themes about people (artists, authors, composers, explorers, philosophers, politicians, scientists and Shakespeare’s characters). The puzzle tells you at the top if it has any.</li></ul>
     ${six.length ? `<h3>The six suspects</h3>${list(six)}<details><summary>All the other themes</summary>${list(rest)}</details>` : list(rest)}
     <div class="row"><button class="btn go" id="gotit">Got it</button></div></div>`;
   $('rules').showModal(); $('rules').scrollTop = 0;

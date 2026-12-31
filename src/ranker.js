@@ -8,15 +8,16 @@ const TARGET = { gentle: 2, medium: 3, hard: 4 };        // on the 1 to 5 scale 
 /* ---------- themes that belong together ---------- */
 
 const GROUPS = {
-  living: ['Birds', 'Sea life', 'Trees and woodland', 'Biology'],
-  earth: ['Mountains and ice', 'Rivers and coasts', 'Volcanoes and rocks', 'Maps and exploration', 'Sea life'],
-  ancient: ['Ancient Egypt', 'Ancient Greece', 'Ancient Rome', 'British history'],
-  leisure: ['Cocktails', 'Wine', 'Poker'],
+  living: ['Birds', 'Sea life', 'Trees and woodland', 'Biology', 'Anatomy'],
+  earth: ['Mountains and ice', 'Rivers and coasts', 'Volcanoes and rocks', 'Maps and exploration', 'Sea life', 'Explorers'],
+  ancient: ['Ancient Egypt', 'Ancient Greece', 'Ancient Rome', 'British history', 'Mythology'],
+  britain: ['British history', 'London'],
+  leisure: ['Cocktails', 'Wine', 'Poker', 'Cooking', 'Christmas'],
   society: ['Political economy', 'Current affairs', 'Politicians', 'British history'],
   ideas: ['Philosophy', 'Philosophers', 'Psychology'],
-  science: ['Biology', 'Chemistry', 'Physics', 'Maths', 'Scientists'],
-  arts: ['Ballet', 'Literature', 'Authors', 'Composers', 'Artists'],
-  people: ['Scientists', 'Philosophers', 'Authors', 'Composers', 'Artists', 'Politicians'],
+  science: ['Biology', 'Chemistry', 'Physics', 'Maths', 'Scientists', 'Astronomy'],
+  arts: ['Ballet', 'Literature', 'Authors', 'Composers', 'Artists', 'Musical terms', 'Architecture', 'Shakespeare’s characters'],
+  people: ['Scientists', 'Philosophers', 'Authors', 'Composers', 'Artists', 'Politicians', 'Explorers', 'Shakespeare’s characters'],
 };
 export const THEMES = [...new Set(Object.values(GROUPS).flat())].sort();
 const groupsOf = Object.fromEntries(THEMES.map(t => [t, Object.keys(GROUPS).filter(g => GROUPS[g].includes(t))]));
@@ -29,8 +30,13 @@ const CLOSE = new Set([
   'Scientists|Biology', 'Composers|Ballet', 'Cocktails|Wine', 'Ancient Greece|Ancient Rome',
   'Ancient Greece|Ancient Egypt', 'Ancient Rome|Ancient Egypt', 'Sea life|Rivers and coasts', 'Mountains and ice|Volcanoes and rocks',
   'Mountains and ice|Rivers and coasts', 'Physics|Maths', 'Physics|Chemistry', 'Birds|Trees and woodland',
-  'Artists|Composers', 'Authors|Artists', 'Authors|Composers',
+  'Artists|Composers', 'Authors|Artists', 'Authors|Composers', 'Literature|Shakespeare’s characters', 'Authors|Shakespeare’s characters',
+  'Musical terms|Composers', 'Musical terms|Ballet', 'Mythology|Ancient Greece', 'Mythology|Ancient Rome',
+  'Mythology|Ancient Egypt', 'Mythology|Astronomy', 'Astronomy|Physics', 'Anatomy|Biology',
+  'Cooking|Wine', 'Cooking|Cocktails', 'Explorers|Maps and exploration', 'London|British history', 'London|Architecture',
 ].flatMap(p => [p, p.split('|').reverse().join('|')]));
+// Christmas is only for December and the twelve days after
+export const inSeason = (theme, day) => theme != 'Christmas' || day.slice(5) >= '12-01' || day.slice(5) <= '01-06';
 export const close = (a, b) => CLOSE.has(a + '|' + b);
 
 /* ---------- small tools ---------- */
@@ -98,7 +104,7 @@ export function plan(days, pool, past, model, effort = 12000) {
   // the cost of putting puzzle k in slot i, ignoring the rest of the week
   const alone = new Map(), own = (i, k) => {
     const id = i * 1000 + k; if (alone.has(id)) return alone.get(id);
-    const s = slots[i], p = pool[k]; let c = 2 * (predict(p.starts[STARTERS[s.level]].facts, p.theme, model) - TARGET[s.level]) ** 2 + (lastLevel[p.theme] == s.level ? .4 : 0);
+    const s = slots[i], p = pool[k]; let c = 2 * (predict(p.starts[STARTERS[s.level]].facts, p.theme, model) - TARGET[s.level]) ** 2 + (inSeason(p.theme, s.day) ? 0 : 500) + (lastLevel[p.theme] == s.level ? .4 : 0);
     for (const q of recent) { const g = gap(q.day, s.day); if (g < 7) c += pairing(g, p.theme, q.theme, shared(k, q.words)); }
     alone.set(id, c); return c;
   };
@@ -139,7 +145,7 @@ function suspects(slot, answers, owed, rnd) {
   const draw = list => { const w = list.map(c => Math.exp(Math.max(-8, Math.min(8, owed[c] / 2)))); let r = rnd() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < list.length; i++) if ((r -= w[i]) <= 0) return list[i]; return list.at(-1); };
   let best = null, low = Infinity;
   for (let k = 0; k < 200 && low > 0; k++) {
-    const o = [t], bag = THEMES.filter(c => c != t && !slot.puzzle.avoid.includes(c)); let bad = 0;
+    const o = [t], bag = THEMES.filter(c => c != t && inSeason(c, slot.day) && !slot.puzzle.avoid.includes(c)); let bad = 0;
     while (o.length < 6) { const good = bag.filter(c => !o.some(x => related(x, c))), from = good.length ? good : bag.filter(c => !o.includes(c)), fresh = from.filter(c => !stale(c)), pick = fresh.length ? fresh : from; if (!good.length) bad += 3; if (!fresh.length) bad++; o.push(draw(pick)); }
     if (bad < low) { low = bad; best = o; }
   }

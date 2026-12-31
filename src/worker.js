@@ -6,7 +6,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import bank from './bank.json';
-import { learn, plan, add, monday, LEVELS, STARTERS, SPARE } from './ranker.js';
+import { learn, plan, add, monday, LEVELS, STARTERS, SPARE, inSeason } from './ranker.js';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -115,7 +115,7 @@ export class Family extends DurableObject {
 
   async timetable(latest) {
     const last = this.sql.exec('SELECT max(day) AS d FROM schedule').one().d || bank.daily.at(-1).day;
-    const count = () => bank.pool.length - this.sql.exec('SELECT count(*) AS n FROM schedule').one().n;
+    const count = () => { const used = new Set(this.sql.exec('SELECT n FROM schedule').toArray().map(s => s.n)); return bank.pool.filter(p => !used.has(p.n) && inSeason(p.theme, latest)).length; };
     if (last < latest && count() >= 21 + SPARE) {
       // if a pick is ever cut off part way, the next try does less work, so the site can't get stuck
       const tries = +(this.setting('pick ' + latest) || 0);
@@ -130,7 +130,7 @@ export class Family extends DurableObject {
     const days = []; for (let d = from; d <= add(monday(latest), 6); d = add(d, 1)) days.push(d);
     const set = this.sql.exec('SELECT day, level, n, options FROM schedule').toArray(), used = new Set(set.map(s => s.n)), model = learn(this.lessons());
     const past = [...bank.daily.map(p => ({ day: p.day, level: p.level, theme: p.theme, words: p.words, options: p.options })), ...set.filter(s => pool.has(s.n)).map(s => ({ day: s.day, level: s.level, theme: pool.get(s.n).theme, words: pool.get(s.n).words, options: JSON.parse(s.options) }))];
-    const spare = bank.pool.filter(p => !used.has(p.n));
+    const spare = bank.pool.filter(p => !used.has(p.n) && days.some(d => inSeason(p.theme, d)));
     this.ctx.storage.transactionSync(() => {
       for (const s of plan(days, spare, past, model, effort)) this.sql.exec('INSERT INTO schedule VALUES (?, ?, ?, ?)', s.day, s.level, s.n, JSON.stringify(s.options));
       this.sql.exec('INSERT OR REPLACE INTO lesson VALUES (?, ?)', from, JSON.stringify(model));

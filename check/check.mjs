@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { learn, plan, add, gap, monday, related, close, THEMES, SPARE } from '../src/ranker.js';
+import { learn, plan, add, gap, monday, related, close, inSeason, THEMES, SPARE } from '../src/ranker.js';
 
 const here = new URL('.', import.meta.url), bank = JSON.parse(readFileSync(new URL('../src/bank.json', here)));
 const list = gunzipSync(readFileSync(new URL('words.txt.gz', here))).toString().split('\n'), known = new Set(list);
@@ -78,12 +78,13 @@ for (const p of bank.pool) {
 if (new Set(bank.pool.map(p => p.n)).size != bank.pool.length || new Set(old.map(q => q.id)).size != old.length) wrong.push('two puzzles share a number');
 
 // the rehearsal, with nobody's ratings to go on
-let day = add(bank.daily.at(-1).day, 1), stock = [...bank.pool], repeats = [];
+let day = add(bank.daily.at(-1).day, 1), stock = [...bank.pool], repeats = []; const fit = () => stock.filter(p => inSeason(p.theme, day));
 const past = bank.daily.map(q => ({ day: q.day, level: q.level, theme: q.theme, words: q.words, options: q.options }));
-while (stock.length >= 21 + SPARE) {
+while (fit().length >= 21 + SPARE) {
   const days = []; for (let d = day; d <= add(monday(day), 6); d = add(d, 1)) days.push(d);
-  const week = plan(days, stock, past, learn([])).map(s => ({ ...s, ...bank.pool.find(p => p.n == s.n) }));
+  const week = plan(days, stock.filter(p => days.some(d => inSeason(p.theme, d))), past, learn([])).map(s => ({ ...s, ...bank.pool.find(p => p.n == s.n) }));
   for (const s of week) {
+    if (!s.options.every(o => inSeason(o, s.day))) wrong.push(`${s.day}: Christmas out of season`);
     if (s.options.length != 6 || !s.options.includes(s.theme)) wrong.push(`${s.day}: the suspects aren’t right`);
     for (const q of [...past, ...week]) if (q != s && q.day <= s.day) {
       const same = q.words.filter(w => s.words.includes(w));
