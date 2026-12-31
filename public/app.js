@@ -95,15 +95,17 @@ function parts(r, list) {             // where the points came from
   return l;
 }
 const points = (r, list) => find(r.puzzle) ? parts(r, list).reduce((a, b) => a + b[0], 0) : 0;
+// Scores start from here. Until that day the 2026 puzzles score as normal, as practice. From then on they count for nothing.
+const START = '2027-01-01', scored = q => !!q?.day && (today() < START || q.day >= START);
 function streak(id, list) {
-  const days = new Set(list.filter(r => r.player == id).map(r => find(r.puzzle)?.day));
+  const days = new Set(list.filter(r => r.player == id && scored(find(r.puzzle))).map(r => find(r.puzzle).day));
   let d = today(), n = 0;
   if (!days.has(d)) d = shift(d, -1);
   while (days.has(d)) { n++; d = shift(d, -1); }
   return n;
 }
 function league(since) {
-  const list = results(), dated = list.filter(r => find(r.puzzle)?.day >= since);
+  const list = results(), dated = list.filter(r => scored(find(r.puzzle)) && find(r.puzzle).day >= since);
   return players().map(x => {
     const l = dated.filter(r => r.player == x.id);
     return { ...x, solved: l.length, wins: l.filter(r => first(r, list)).length, points: l.reduce((a, r) => a + points(r, list), 0), streak: streak(x.id, list) };
@@ -142,7 +144,7 @@ function pageToday() {
   show(`<div class="datebar"><h1>${date(day)}</h1></div>
     ${set.length ? `<div id="day">${set.map(tile).join('')}</div>` : `<div class="datebar"><p>There’s no new puzzle today. The last batch ran until ${date(my.puzzles.until)}. There are plenty under <a href="#past">Past</a>.</p></div>`}
     <div class="pad">${did.length > 1 ? `<section class="block"><h2>Which of today’s was your favourite?</h2><div class="pick" id="fav">${did.map(q => `<button data-id="${q.id}" aria-pressed="${q.id == pick}">${LEVELS[q.level]}</button>`).join('')}</div>${pick ? `<p class="quiet">So far: ${tally.map(([q, n]) => `${LEVELS[q.level]} ${n}`).join(', ')}</p>` : ''}</section>` : ''}
-    <section class="block"><h2>This week</h2>${table(monday())}</section></div>`);
+    <section class="block"><h2>This week</h2>${table(monday())}${today() < START ? '<p class="quiet">These are practice scores. Everyone starts again from 0 on 1 January.</p>' : ''}</section></div>`);
 }
 $('page').addEventListener('click', e => {
   const b = e.target.closest('#fav button'); if (!b) return;
@@ -154,7 +156,7 @@ function pagePast() {
   const list = results(), mine = id => list.find(r => r.player == my.player.id && r.puzzle == id);
   const link = (q, name) => { const r = mine(q.id), n = states()[q.id] && count(states()[q.id].map) > count(q.given); return `<a data-level="${q.level}" class="${r ? 'done' : ''}" href="#${q.id}">${name}<br>${r ? short(r.secs) : n ? 'Started' : ''}</a>`; };
   const days = [...new Set(my.puzzles.daily.map(q => q.day))].filter(d => d < today()).sort().reverse();
-  show(`<div class="pad"><section class="block"><h1>Past puzzles</h1>${days.length ? `<div class="days">${days.map(d => `<div class="dayrow"><b>${date(d, brief)}</b>${my.puzzles.daily.filter(q => q.day == d).map(q => link(q, LEVELS[q.level])).join('')}</div>`).join('')}</div>` : '<p>Each day’s puzzles move here at midnight.</p>'}</section>
+  show(`<div class="pad"><section class="block"><h1>Past puzzles</h1>${days.length ? `<div class="days">${days.map(d => `<div class="dayrow"><b>${date(d, brief)}</b>${my.puzzles.daily.filter(q => q.day == d).map(q => link(q, LEVELS[q.level])).join('')}</div>`).join('')}</div>${today() >= START && days.at(-1) < START ? '<p class="quiet">The ones from 2026 were practice, so they don’t earn points.</p>' : ''}` : '<p>Each day’s puzzles move here at midnight.</p>'}</section>
     <section class="block"><h2>The first ten</h2><p>From before the daily puzzles. They don’t earn points.</p><div class="ten">${my.puzzles.extras.map(q => link(q, q.name)).join('')}</div></section></div>`);
 }
 
@@ -164,11 +166,12 @@ function lesson() {
 }
 let allTime = false;
 function pageFamily() {
-  const list = results(), mine = list.filter(r => r.player == my.player.id && find(r.puzzle)?.day).sort((a, b) => find(a.puzzle).day < find(b.puzzle).day ? -1 : 1);
+  const list = results(), mine = list.filter(r => r.player == my.player.id && scored(find(r.puzzle))).sort((a, b) => find(a.puzzle).day < find(b.puzzle).day ? -1 : 1);
   const avg = l => l.length ? short(Math.round(l.reduce((a, r) => a + r.secs, 0) / l.length)) : '–';
   const rated = every().map(q => [q, list.filter(r => r.puzzle == q.id && r.hard).map(r => r.hard)]).filter(x => x[1].length).map(([q, l]) => [q, l.reduce((a, b) => a + b) / l.length, l.length]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
   const loved = every().map(q => [q, (my.family?.votes || []).filter(v => v.puzzle == q.id).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   show(`<div class="pad"><section class="block"><h1>Family table</h1><div class="pick" id="span"><button aria-pressed="${!allTime}">This week</button><button aria-pressed="${allTime}">All time</button></div>${table(allTime ? '' : monday())}
+    <p><b>${today() < START ? 'These are practice scores. Everyone starts again from 0 on 1 January.' : 'Scores count from 1 January 2027.'}</b></p>
     <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. Naming the theme adds 2. You lose 1 for each letter you check, right or wrong, 1 for each letter revealed and 1 for each wrong theme, but never go below 0. Checking a finished grid only costs you for the letters that are wrong. Then there are bonuses: 3 for the fastest solve with nothing revealed, 2 for the fastest theme (if you got it first time) and 2 for hiding the starters.</p></section>
     <section class="block"><h2>Your progress</h2>${mine.length ? `<div class="figs"><div><b>${mine.length}</b>solved</div><div><b>${streak(my.player.id, list)}</b>day streak</div>${Object.keys(LEVELS).map(v => `<div><b>${avg(mine.filter(r => find(r.puzzle).level == v))}</b>average, ${v}</div>`).join('')}</div>${mine.length > 2 ? `<svg id="chart" role="img" aria-label="Your solving times, oldest to newest"></svg><div class="keyline">${Object.entries(LEVELS).map(([k, v]) => `<span><i data-level="${k}"></i>${v}</span>`).join('')}</div>` : ''}` : '<p>Solve a daily puzzle and your times will build up here.</p>'}</section>
     ${lesson()}${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Rated hardest: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
@@ -234,7 +237,7 @@ async function pageRoutes(id) {
     const order = Object.entries(last).sort((a, b) => a[1] - b[1]).map(a => +a[0]), w = words(q, r);
     let before = 0, letters = '';
     for (const n of order) { const [, c, t] = r.route[last[n]]; if (t - before >= 45) letters += `<span>${time(t - before)}</span>`; letters += `<b>${c}</b>`; before = t; }
-    return `<article class="route">${mini(q, n => order.includes(n) ? mix(order.length > 1 ? order.indexOf(n) / (order.length - 1) : 0) : '', 'mini')}<h2>${esc(who(r.player))}</h2><p>${time(r.secs)}, ${plural(points(r, list), 'point')}</p>${order.length ? `<ol>${w.slice(0, 7).map(x => `<li>${x}</li>`).join('')}</ol><div class="letters">${letters}</div>` : '<p class="quiet">Solved on the old site, which didn’t keep routes.</p>'}</article>`;
+    return `<article class="route">${mini(q, n => order.includes(n) ? mix(order.length > 1 ? order.indexOf(n) / (order.length - 1) : 0) : '', 'mini')}<h2>${esc(who(r.player))}</h2><p>${time(r.secs)}${scored(q) ? `, ${plural(points(r, list), 'point')}` : ''}</p>${order.length ? `<ol>${w.slice(0, 7).map(x => `<li>${x}</li>`).join('')}</ol><div class="letters">${letters}</div>` : '<p class="quiet">Solved on the old site, which didn’t keep routes.</p>'}</article>`;
   }).join('')}</div><div class="row"><a class="btn" href="#${id}">Back to the puzzle</a><a class="btn plain" href="#today">Today</a></div></div>`);
 }
 
@@ -332,7 +335,7 @@ const out = k => !!ruled[k]?.includes(map[k]);   // has a check already shown th
 const num = () => at ? p.grid[at[0]][at[1]] : 0;
 const right = () => THEME != null && tried.includes(THEME);
 const themes = () => p.options.map((h, i) => `<button data-i="${i}" class="${tried.includes(i) ? (i == THEME ? 'yes' : 'no') : ''}" ${right() || tried.includes(i) ? 'disabled' : ''}>${esc(h)}</button>`).join('');
-const hunch = () => right() ? `${p.options[THEME]} it is, on guess ${tried.length}${done ? ', marked in green' : ''}` : tried.length ? `Not ${p.options[tried.at(-1)]}.${p.day ? ' Each wrong guess costs a point.' : ' Try again.'}` : p.day ? 'What’s the theme? The quickest right answer gets a bonus.' : 'What’s the theme? Guess whenever you like.';
+const hunch = () => right() ? `${p.options[THEME]} it is, on guess ${tried.length}${done ? ', marked in green' : ''}` : tried.length ? `Not ${p.options[tried.at(-1)]}.${scored(p) ? ' Each wrong guess costs a point.' : ' Try again.'}` : scored(p) ? 'What’s the theme? The quickest right answer gets a bonus.' : 'What’s the theme? Guess whenever you like.';
 
 function draw() {
   const n = num(), used = new Set(Object.values(map)), full = count(map) == 26, first = p.grid[0].findIndex(Boolean);
@@ -386,7 +389,7 @@ function test(n, free) {
   if (!free) checked++;
   return free ? 0 : 1;
 }
-const pays = () => p.day && !rec;    // only the first solve of a daily puzzle is scored
+const pays = () => scored(p) && !rec;    // only the first solve of a daily puzzle is scored
 const fee = n => n && pays() ? ` That cost ${plural(n, 'point')}.` : '';
 function check() {
   if (done) return won();
@@ -422,11 +425,11 @@ function won() {
   const d = $('won'), list = results(), r = list.find(r => r.player == my.player.id && r.puzzle == p.id) || rec, solvers = list.filter(r => r.puzzle == p.id).sort((a, b) => a.secs - b.secs);
   const help = [r.revealed && `${plural(r.revealed, 'letter')} revealed`, looked(r) && `${plural(looked(r), 'letter')} checked`].filter(Boolean).join(' and ') || 'no help';
   const quick = sharpest(list, p.id), next = p.day && my.puzzles.daily.find(q => q.day == p.day && !list.some(r => r.player == my.player.id && r.puzzle == q.id));
-  d.innerHTML = `<div class="win"><h2 id="wontitle" aria-label="Solved">${tiles('SOLVED')}</h2><p>${time(r.secs)}, with ${help}${r.bare && count(p.given) ? ' and no starters' : ''}.${p.day ? ` That’s ${plural(points(r, list), 'point')}.` : ''}</p>${p.day ? `<p class="sums">${parts(r, list).map(([n, w], i) => `<span>${i && n > 0 ? '+' : ''}${String(n).replace('-', '−')} ${w}</span>`).join('')}</p>` : ''}</div>
+  d.innerHTML = `<div class="win"><h2 id="wontitle" aria-label="Solved">${tiles('SOLVED')}</h2><p>${time(r.secs)}, with ${help}${r.bare && count(p.given) ? ' and no starters' : ''}.${scored(p) ? ` That’s ${plural(points(r, list), 'point')}.` : ''}</p>${scored(p) ? `<p class="sums">${parts(r, list).map(([n, w], i) => `<span>${i && n > 0 ? '+' : ''}${String(n).replace('-', '−')} ${w}</span>`).join('')}</p>` : ''}</div>
   <div class="more">
     ${THEME != null ? `<section><h3>${right() ? esc(hunch()) : tried.length ? esc(hunch()) : 'So what’s the theme?'}</h3>${right() ? '' : `<div class="themes" id="wonthemes">${themes()}</div>`}</section>` : ''}
     <section><h3>How hard was it?</h3><div class="pick" id="rate">${HARD.map((h, i) => `<button data-h="${i + 1}" aria-pressed="${rec?.hard == i + 1}">${h}</button>`).join('')}</div></section>
-    <section><h3>${solvers.length > 1 ? 'The family so far' : 'You’re the first to solve it'}</h3>${solvers.length > 1 ? `<ol class="rank">${solvers.map(r => `<li><b>${esc(who(r.player))}</b><span>${time(r.secs)}</span>${p.day ? `<span>${plural(points(r, list), 'point')}</span>` : '<span></span>'}</li>`).join('')}</ol>${quick >= 0 ? `<p>Quickest to the theme: ${solvers.filter(r => r.guesses == 1 && r.themed == quick).map(r => esc(who(r.player))).join(' and ')}, at ${short(quick)}.</p>` : ''}` : ''}<div class="row"><a class="btn plain" href="#routes-${p.id}">Compare routes</a><button class="btn plain" id="share">Share</button></div></section>
+    <section><h3>${solvers.length > 1 ? 'The family so far' : 'You’re the first to solve it'}</h3>${solvers.length > 1 ? `<ol class="rank">${solvers.map(r => `<li><b>${esc(who(r.player))}</b><span>${time(r.secs)}</span>${scored(p) ? `<span>${plural(points(r, list), 'point')}</span>` : '<span></span>'}</li>`).join('')}</ol>${quick >= 0 ? `<p>Quickest to the theme: ${solvers.filter(r => r.guesses == 1 && r.themed == quick).map(r => esc(who(r.player))).join(' and ')}, at ${short(quick)}.</p>` : ''}` : ''}<div class="row"><a class="btn plain" href="#routes-${p.id}">Compare routes</a><button class="btn plain" id="share">Share</button></div></section>
     <div class="row">${next ? `<a class="btn go" href="#${next.id}">Next: ${LEVELS[next.level]}</a>` : `<a class="btn go" href="${$('back').getAttribute('href')}">${$('back').textContent}</a>`}<button class="btn plain" id="shut">Look at the grid</button></div>
   </div>`;
   if (!d.open) d.showModal();
