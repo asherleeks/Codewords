@@ -76,6 +76,7 @@ function players() {
   if (!l.some(x => x.id == my.player.id)) l.push(my.player);
   return l;
 }
+const looked = r => Math.max(r.checked || 0, r.wrong || 0);   // letters checked (early results only kept the wrong ones)
 const who = id => players().find(x => x.id == id)?.name || 'Someone';
 const fastest = (list, id) => { const l = list.filter(r => r.puzzle == id), t = l.filter(r => !r.revealed).map(r => r.secs); return l.length > 1 && t.length ? Math.min(...t) : 0; };
 const first = (r, list) => !r.revealed && fastest(list, r.puzzle) == r.secs;
@@ -83,7 +84,7 @@ const first = (r, list) => !r.revealed && fastest(list, r.puzzle) == r.secs;
 const sharpest = (list, id) => { const l = list.filter(r => r.puzzle == id), t = l.filter(r => r.guesses == 1 && r.themed >= 0).map(r => r.themed); return l.length > 1 && t.length ? Math.min(...t) : -1; };
 function parts(r, list) {             // where the points came from
   const q = find(r.puzzle), misses = Math.max(r.misses || 0, (r.guesses || 0) - 1), l = [[BASE[q.level], LEVELS[q.level].toLowerCase() + ' puzzle']];
-  if (r.wrong) l.push([-r.wrong, 'for ' + plural(r.wrong, 'wrong letter')]);
+  if (looked(r)) l.push([-looked(r), `for ${plural(looked(r), 'letter')} checked`]);
   if (r.revealed) l.push([-r.revealed, `for ${plural(r.revealed, 'letter')} revealed`]);
   if (r.guesses) l.push([2, 'for the theme']);
   if (misses) l.push([-misses, `for ${misses} wrong ${misses == 1 ? 'guess' : 'guesses'}`]);
@@ -168,7 +169,7 @@ function pageFamily() {
   const rated = every().map(q => [q, list.filter(r => r.puzzle == q.id && r.hard).map(r => r.hard)]).filter(x => x[1].length).map(([q, l]) => [q, l.reduce((a, b) => a + b) / l.length, l.length]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
   const loved = every().map(q => [q, (my.family?.votes || []).filter(v => v.puzzle == q.id).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   show(`<div class="pad"><section class="block"><h1>Family table</h1><div class="pick" id="span"><button aria-pressed="${!allTime}">This week</button><button aria-pressed="${allTime}">All time</button></div>${table(allTime ? '' : monday())}
-    <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. Naming the theme adds 2. You lose 1 for each wrong letter a check finds, 1 for each letter revealed and 1 for each wrong theme, but never go below 0. Then there are bonuses: 3 for the fastest solve with nothing revealed, 2 for the fastest theme (if you got it first time) and 2 for hiding the starters.</p></section>
+    <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. Naming the theme adds 2. You lose 1 for each letter you check, right or wrong, 1 for each letter revealed and 1 for each wrong theme, but never go below 0. Checking a finished grid only costs you for the letters that are wrong. Then there are bonuses: 3 for the fastest solve with nothing revealed, 2 for the fastest theme (if you got it first time) and 2 for hiding the starters.</p></section>
     <section class="block"><h2>Your progress</h2>${mine.length ? `<div class="figs"><div><b>${mine.length}</b>solved</div><div><b>${streak(my.player.id, list)}</b>day streak</div>${Object.keys(LEVELS).map(v => `<div><b>${avg(mine.filter(r => find(r.puzzle).level == v))}</b>average, ${v}</div>`).join('')}</div>${mine.length > 2 ? `<svg id="chart" role="img" aria-label="Your solving times, oldest to newest"></svg><div class="keyline">${Object.entries(LEVELS).map(([k, v]) => `<span><i data-level="${k}"></i>${v}</span>`).join('')}</div>` : ''}` : '<p>Solve a daily puzzle and your times will build up here.</p>'}</section>
     ${lesson()}${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Rated hardest: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
   $('span').onclick = e => { const b = e.target.closest('button'); if (b) { allTime = b == $('span').lastChild; pageFamily(); } };
@@ -290,25 +291,25 @@ $('title').innerHTML = tiles('CODEWORDS', 'OD');
 $('abc').innerHTML = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((r, i) => `<div>${[...r].map(c => `<button data-c="${c}">${c}</button>`).join('')}${i == 2 ? '<button id="del">Delete</button>' : ''}</div>`).join('');
 
 let p = null, KEY, GIVEN, THEME, SPOTS, bare;   // the open puzzle, its answers, its starters and its hidden theme
-let map, past, ruled = {}, shown, tried, themed, secs, wrong, steps, done, at, rec, note = '', arm = false;
+let map, past, ruled = {}, sure = [], checked = 0, shown, tried, themed, secs, wrong, steps, done, at, rec, note = '', arm = '';
 
 function save() {
   if (!p) return;
-  states()[p.id] = { map, shown, tried, themed, secs, wrong, ruled, route: steps, done, at, bare, rec };
+  states()[p.id] = { map, shown, tried, themed, secs, wrong, checked, ruled, sure, route: steps, done, at, bare, rec };
   keep();
 }
 function open(q) {
   p = q; KEY = atob(q.key).split('').reverse();
   [THEME, SPOTS] = q.secret ? JSON.parse(atob(q.secret)) : [null, []]; SPOTS = new Set(SPOTS);
   const s = states()[q.id] || {};
-  ({ shown = [], tried = [], themed = -1, secs = 0, wrong = 0, ruled = {}, route: steps = [], done = false, at = null, rec = null } = s);
+  ({ shown = [], tried = [], themed = -1, secs = 0, wrong = 0, checked = wrong, ruled = {}, sure = [], route: steps = [], done = false, at = null, rec = null } = s);
   map = { ...s.map };
   const begun = steps.length || shown.length;   // once begun, a puzzle stays as it was: with starters or without
   bare = done || begun ? !!s.bare : my.hide;
   GIVEN = bare ? {} : q.given;
   for (const k in q.given) if (bare && !s.bare) delete map[k];
   Object.assign(map, GIVEN);
-  past = []; note = ''; arm = false;
+  past = []; note = ''; arm = '';
   $('name').textContent = nameOf(q);
   $('about').textContent = `${bare && count(q.given) ? 'Starters hidden' : STARTERS[count(q.given)]}. ${q.about}`;
   $('back').textContent = q.day == today() ? 'Today' : 'Past puzzles'; $('back').href = q.day == today() ? '#today' : '#past';
@@ -335,14 +336,14 @@ function draw() {
   for (const b of document.querySelectorAll('#abc [data-c]')) b.classList.toggle('used', used.has(b.dataset.c));
   if (THEME != null) { $('list').innerHTML = themes(); $('hunch').textContent = hunch(); }
   $('undo').disabled = !past.length || done; $('reveal').disabled = done;
-  $('clear').textContent = done ? (arm ? 'Sure?' : 'Play again') : arm ? 'Sure?' : 'Clear';
-  $('check').textContent = done ? 'See results' : full ? 'Check my answer' : 'Check all'; $('check1').disabled = done;
+  $('clear').textContent = arm == 'clear' ? 'Sure?' : done ? 'Play again' : 'Clear';
+  $('check').textContent = done ? 'See results' : full ? 'Check my answer' : arm == 'check' ? 'Sure?' : 'Check all'; $('check1').disabled = done;
   $('check').classList.toggle('go', full);
   $('clock').textContent = short(secs);
-  $('say').textContent = note || (done ? `Solved in ${time(secs)}.` : full ? 'That’s all 26. Check your answer when you’re ready.' : n && out(n) ? `${n} isn’t ${map[n]}. You’ve already checked.` : n ? `${n} is ${map[n] || 'blank'}${GIVEN[n] ? ', given' : ''}. ${plural(26 - count(map), 'letter')} to go.` : 'Tap a square, then a letter.');
+  $('say').textContent = note || (done ? `Solved in ${time(secs)}.` : full ? 'That’s all 26. Check your answer when you’re ready.' : n && out(n) ? `${n} isn’t ${map[n]}. You’ve already checked.` : n ? `${n} is ${map[n] || 'blank'}${GIVEN[n] ? ', given' : map[n] && told(n) ? ', and it’s right' : ''}. ${plural(26 - count(map), 'letter')} to go.` : 'Tap a square, then a letter.');
 }
 function say(t) { note = t; draw(); }
-function change(f) { past.push({ ...map }); if (past.length > 200) past.shift(); f(); note = ''; arm = false; save(); draw(); }
+function change(f) { past.push({ ...map }); if (past.length > 200) past.shift(); f(); note = ''; arm = ''; save(); draw(); }
 const log = (n, c) => { if (steps.length < 400) steps.push([n, c, secs]); };
 function put(c) {
   const n = num();
@@ -356,7 +357,7 @@ function put(c) {
   if (old && !out(n)) say(`${c} moved from ${old} to ${n}.`);
 }
 function del() { const n = num(); if (n && map[n] && !GIVEN[n] && !done) change(() => { delete map[n]; }); }
-function move(y, x) { at = [y, x]; note = ''; arm = false; draw(); save(); }
+function move(y, x) { at = [y, x]; note = ''; arm = ''; draw(); save(); }
 function step(dy, dx) {
   if (!at) return move(0, p.grid[0].findIndex(Boolean));
   let [y, x] = at;
@@ -367,18 +368,31 @@ function step(dy, dx) {
 }
 function force(n) { const c = KEY[n - 1]; for (const k in map) if (map[k] == c) delete map[k]; map[n] = c; }
 
-const rule = n => { (ruled[n] ??= []).push(map[n]); wrong++; };   // each wrong letter found costs a point, but only the first time
+// Finding out about a letter costs a point whether it's right or wrong, but only the first time.
+const told = n => out(n) || map[n] == KEY[n - 1] && (sure.includes(+n) || shown.includes(+n));
+function test(n, free) {
+  if (told(n)) return 0;
+  if (map[n] == KEY[n - 1]) sure.push(+n); else { (ruled[n] ??= []).push(map[n]); wrong++; }
+  if (!free) checked++;
+  return free ? 0 : 1;
+}
+const pays = () => p.day && !rec;    // only the first solve of a daily puzzle is scored
+const fee = n => n && pays() ? ` That cost ${plural(n, 'point')}.` : '';
 function check() {
   if (done) return won();
-  const mine = Object.keys(map).filter(k => !GIVEN[k]);
-  const bad = mine.filter(k => map[k] != KEY[k - 1]); arm = false;
-  if (bad.length) { bad.filter(k => !out(k)).forEach(rule); save(); return say(`${bad.length} of your ${mine.length} ${bad.length == 1 ? 'is' : 'are'} wrong, struck through in red.`); }
-  if (count(map) < 26) return say(mine.length ? `All ${mine.length} right so far.` : 'Nothing to check yet.');
+  const mine = Object.keys(map).filter(k => !GIVEN[k]), full = count(map) == 26, fresh = mine.filter(k => !told(k)).length;
+  const bad = mine.filter(k => map[k] != KEY[k - 1]);
+  if (!full && fresh > 1 && pays() && arm != 'check') { arm = 'check'; return say(`Checking ${fresh} letters will cost ${fresh} points. Press again to go ahead.`); }
+  arm = '';
+  // a finished grid only pays for the letters that turn out wrong
+  let cost = 0; if (bad.length || !full) { for (const k of mine) cost += test(k, full && map[k] == KEY[k - 1]); save(); }
+  if (bad.length) return say(`${bad.length} of your ${mine.length} ${bad.length == 1 ? 'is' : 'are'} wrong, struck through in red.${fee(cost)}`);
+  if (count(map) < 26) return say(mine.length ? `All ${mine.length} right so far.${fee(cost)}` : 'Nothing to check yet.');
   done = true; note = '';
   secs = Math.max(1, secs);
   if (!rec) {                         // the first solve is the one that counts
-    rec = { secs, wrong, revealed: shown.length, bare: bare ? 1 : 0, ...themeSoFar(), hard: 0, at: Date.now() };
-    save(); send('result', { puzzle: p.id, secs, wrong, revealed: shown.length, bare, route: steps });
+    rec = { secs, wrong, checked, revealed: shown.length, bare: bare ? 1 : 0, ...themeSoFar(), hard: 0, at: Date.now() };
+    save(); send('result', { puzzle: p.id, secs, wrong, checked, revealed: shown.length, bare, route: steps });
     if (tried.length) send('theme', { puzzle: p.id, guesses: rec.guesses, misses: rec.misses, at: rec.themed });
   }
   save(); draw(); won();
@@ -396,7 +410,7 @@ function guess(i) {
 
 function won() {
   const d = $('won'), list = results(), r = list.find(r => r.player == my.player.id && r.puzzle == p.id) || rec, solvers = list.filter(r => r.puzzle == p.id).sort((a, b) => a.secs - b.secs);
-  const help = [r.revealed && `${plural(r.revealed, 'letter')} revealed`, r.wrong && `${plural(r.wrong, 'wrong letter')} found by checking`].filter(Boolean).join(' and ') || 'no help';
+  const help = [r.revealed && `${plural(r.revealed, 'letter')} revealed`, looked(r) && `${plural(looked(r), 'letter')} checked`].filter(Boolean).join(' and ') || 'no help';
   const quick = sharpest(list, p.id), next = p.day && my.puzzles.daily.find(q => q.day == p.day && !list.some(r => r.player == my.player.id && r.puzzle == q.id));
   d.innerHTML = `<div class="win"><h2 id="wontitle" aria-label="Solved">${tiles('SOLVED')}</h2><p>${time(r.secs)}, with ${help}${r.bare && count(p.given) ? ' and no starters' : ''}.${p.day ? ` That’s ${plural(points(r, list), 'point')}.` : ''}</p>${p.day ? `<p class="sums">${parts(r, list).map(([n, w], i) => `<span>${i && n > 0 ? '+' : ''}${String(n).replace('-', '−')} ${w}</span>`).join('')}</p>` : ''}</div>
   <div class="more">
@@ -413,7 +427,7 @@ $('won').addEventListener('click', async e => {
   if (b?.dataset.i) guess(+b.dataset.i);
   else if (b?.dataset.h) { rec.hard = +b.dataset.h; save(); send('rate', { puzzle: p.id, hard: rec.hard }); won(); }
   else if (b?.id == 'share') {
-    const text = `Codewords, ${fullName(p)}: ${time(rec.secs)}${rec.revealed ? `, ${rec.revealed} revealed` : rec.wrong ? '' : ', no help'}${rec.guesses ? `, theme on guess ${rec.guesses}` : ''}`, url = location.origin + location.pathname;
+    const text = `Codewords, ${fullName(p)}: ${time(rec.secs)}${rec.revealed ? `, ${rec.revealed} revealed` : looked(rec) ? '' : ', no help'}${rec.guesses ? `, theme on guess ${rec.guesses}` : ''}`, url = location.origin + location.pathname;
     try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); b.textContent = 'Copied'; } } catch (x) {}
   }
 });
@@ -425,26 +439,27 @@ press('abc', b => b.id == 'del' ? del() : put(b.dataset.c));
 press('list', b => guess(+b.dataset.i));
 press('check', check);
 press('check1', () => {
-  const n = num();
+  const n = num(); arm = '';
   if (!n) return say('Pick the letter you want checked.');
   if (!map[n]) return say(`There’s no letter at ${n} yet.`);
   if (GIVEN[n]) return say(`${n} is one of the starters.`);
   if (out(n)) return say(`${n} isn’t ${map[n]}. You’ve already checked.`);
-  if (map[n] == KEY[n - 1]) return say(`Yes, ${n} is ${map[n]}.`);
-  rule(n); save(); say(`No, ${n} isn’t ${map[n]}.`);
+  const cost = test(n); save();
+  say((out(n) ? `No, ${n} isn’t ${map[n]}.` : `Yes, ${n} is ${map[n]}.`) + fee(cost));
 });
-press('undo', () => { map = past.pop(); shown.forEach(force); note = ''; save(); draw(); });
+press('undo', () => { map = past.pop(); shown.forEach(force); note = ''; arm = ''; save(); draw(); });
 press('reveal', () => {
-  const n = num();
+  const n = num(); arm = '';
   if (!n) return say('Pick the square you want revealed.');
-  if (map[n] == KEY[n - 1]) return say(`${n} is already right.`);
+  if (GIVEN[n]) return say(`${n} is one of the starters.`);
+  if (map[n] == KEY[n - 1]) { const cost = test(n); save(); return say(`${n} was already right.${fee(cost)}`); }
   change(() => { force(n); shown.push(n); log(n, KEY[n - 1]); });
-  say(`${n} is ${KEY[n - 1]}.`);
+  say(`${n} is ${KEY[n - 1]}.${fee(1)}`);
 });
 press('clear', () => {
-  if (!arm) { arm = true; return say(done ? 'Press again to play it once more. Your first time still counts.' : 'Press again to clear the grid. The clock keeps going.'); }
-  arm = false; note = ''; past = []; at = null;
-  if (done) { done = false; secs = 0; wrong = 0; ruled = {}; shown = []; steps = []; bare = my.hide; GIVEN = bare ? {} : p.given; }
+  if (arm != 'clear') { arm = 'clear'; return say(done ? 'Press again to play it once more. Your first time still counts.' : 'Press again to clear the grid. The clock keeps going.'); }
+  arm = ''; note = ''; past = []; at = null;
+  if (done) { done = false; secs = 0; wrong = 0; checked = 0; ruled = {}; sure = []; shown = []; steps = []; bare = my.hide; GIVEN = bare ? {} : p.given; }
   map = { ...GIVEN }; shown.forEach(force); save(); draw();
 });
 

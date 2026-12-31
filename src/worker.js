@@ -105,6 +105,7 @@ export class Family extends DurableObject {
     // added later: wrong theme guesses, and the time on the clock when the theme was guessed (-1 if it hasn't been, or isn't known)
     const has = this.sql.exec('SELECT * FROM result LIMIT 0').columnNames;
     if (!has.includes('misses')) this.sql.exec('ALTER TABLE result ADD COLUMN misses INTEGER NOT NULL DEFAULT 0');
+    if (!has.includes('checked')) this.sql.exec('ALTER TABLE result ADD COLUMN checked INTEGER NOT NULL DEFAULT 0');   // letters checked, right or wrong
     if (!has.includes('themed')) this.sql.exec('ALTER TABLE result ADD COLUMN themed INTEGER NOT NULL DEFAULT -1');
   }
 
@@ -147,7 +148,7 @@ export class Family extends DurableObject {
     const at = new Map(this.sql.exec('SELECT day, level, n FROM schedule').toArray().map(s => [idOf(s), s])), name = new Map(this.sql.exec('SELECT id, name FROM player').toArray().map(p => [p.id, p.name]));
     return this.sql.exec('SELECT * FROM result ORDER BY at').toArray().map(r => {
       const o = old.get(r.puzzle), s = at.get(r.puzzle), p = s && pool.get(s.n), f = r.bare ? {} : o ? o.facts : p?.starts[STARTERS[s.level]].facts || {};
-      return { person: name.get(r.player), puzzle: r.puzzle, level: o ? o.level : s?.level, theme: (o || p)?.theme, rating: r.hard || '', seconds: r.secs, wrong_letters: r.wrong, revealed: r.revealed, starters_hidden: r.bare, theme_guesses: r.guesses || '', wrong_themes: r.misses, theme_seconds: r.themed < 0 ? '' : r.themed, finished: new Date(r.at).toISOString(), predicted_steps: f.steps ?? '', starters: f.starters ?? '', squares_filled: f.filled ?? '', word_rarity: f.rare ?? '', pattern: f.shape ?? '' };
+      return { person: name.get(r.player), puzzle: r.puzzle, level: o ? o.level : s?.level, theme: (o || p)?.theme, rating: r.hard || '', seconds: r.secs, letters_checked: Math.max(r.checked, r.wrong), wrong_letters: r.wrong, revealed: r.revealed, starters_hidden: r.bare, theme_guesses: r.guesses || '', wrong_themes: r.misses, theme_seconds: r.themed < 0 ? '' : r.themed, finished: new Date(r.at).toISOString(), predicted_steps: f.steps ?? '', starters: f.starters ?? '', squares_filled: f.filled ?? '', word_rarity: f.rare ?? '', pattern: f.shape ?? '' };
     });
   }
   learned() {                         // for the family page: what's been harder or easier than it looked
@@ -194,7 +195,7 @@ export class Family extends DurableObject {
   everything() {
     return {
       players: this.sql.exec('SELECT id, name FROM player ORDER BY joined').toArray(),
-      results: this.sql.exec('SELECT player, puzzle, secs, wrong, revealed, bare, guesses, misses, themed, hard, at FROM result ORDER BY at').toArray(),
+      results: this.sql.exec('SELECT player, puzzle, secs, wrong, checked, revealed, bare, guesses, misses, themed, hard, at FROM result ORDER BY at').toArray(),
       votes: this.sql.exec('SELECT player, day, puzzle FROM vote').toArray(),
       learned: this.learned(),
     };
@@ -210,12 +211,12 @@ export class Family extends DurableObject {
   save(what, b) {
     if (!this.sql.exec('SELECT 1 FROM player WHERE id = ?', String(b.player || '')).toArray().length) return { error: 'Who are you?' };
     if (what == 'result') {
-      const good = whole(b.secs, 1, 360000) && whole(b.wrong, 0, 999) && whole(b.revealed, 0, 26) && Array.isArray(b.route) && b.route.length <= 400
+      const good = whole(b.secs, 1, 360000) && whole(b.wrong, 0, 999) && whole(b.checked ?? b.wrong, 0, 999) && whole(b.revealed, 0, 26) && Array.isArray(b.route) && b.route.length <= 400
         && b.route.every(r => Array.isArray(r) && r.length == 3 && whole(r[0], 1, 26) && /^[A-Z]$/.test(r[1]) && whole(r[2], 0, 360000));
       if (!good) return { error: 'That result doesn’t look right' };
       // the first solve is the one that counts
-      this.sql.exec('INSERT OR IGNORE INTO result (player, puzzle, day, secs, wrong, revealed, bare, at, route) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        b.player, b.puzzle, b.day, b.secs, b.wrong, b.revealed, b.bare ? 1 : 0, Date.now(), JSON.stringify(b.route));
+      this.sql.exec('INSERT OR IGNORE INTO result (player, puzzle, day, secs, wrong, checked, revealed, bare, at, route) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        b.player, b.puzzle, b.day, b.secs, b.wrong, b.checked ?? b.wrong, b.revealed, b.bare ? 1 : 0, Date.now(), JSON.stringify(b.route));
     } else if (!this.solved(b.player, b.puzzle)) return { error: 'Solve it first' };
     else if (what == 'theme') {
       // guesses is 0 until the theme is right, then how many it took

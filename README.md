@@ -11,7 +11,7 @@ It runs on Cloudflare Workers. `public/` is the site, `src/worker.js` hands out 
 
 ## What it stores
 
-First names, solving times, wrong letters, letters revealed, theme guesses and when they were made, ratings, favourites, and the order each person filled in the letters. That's kept in one small database in the Cloudflare account, and only someone with the family password can read it. Half-finished puzzles stay in the player's own browser.
+First names, solving times, letters checked, wrong letters, letters revealed, theme guesses and when they were made, ratings, favourites, and the order each person filled in the letters. That's kept in one small database in the Cloudflare account, and only someone with the family password can read it. Half-finished puzzles stay in the player's own browser.
 
 People pick their own name from a list, so it relies on nobody pretending to be somebody else.
 
