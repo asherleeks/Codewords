@@ -77,18 +77,19 @@ function players() {
   return l;
 }
 const who = id => players().find(x => x.id == id)?.name || 'Someone';
-const fastest = (list, id) => { const l = list.filter(r => r.puzzle == id); return l.length > 1 ? Math.min(...l.map(r => r.secs)) : 0; };
+const fastest = (list, id) => { const l = list.filter(r => r.puzzle == id), t = l.filter(r => !r.revealed).map(r => r.secs); return l.length > 1 && t.length ? Math.min(...t) : 0; };
+const first = (r, list) => !r.revealed && fastest(list, r.puzzle) == r.secs;
 // the quickest to name the theme, counting only people who got it first time, so a wild guess at 0:01 is a gamble
 const sharpest = (list, id) => { const l = list.filter(r => r.puzzle == id), t = l.filter(r => r.guesses == 1 && r.themed >= 0).map(r => r.themed); return l.length > 1 && t.length ? Math.min(...t) : -1; };
 function parts(r, list) {             // where the points came from
   const q = find(r.puzzle), misses = Math.max(r.misses || 0, (r.guesses || 0) - 1), l = [[BASE[q.level], LEVELS[q.level].toLowerCase() + ' puzzle']];
-  if (r.wrong) l.push([-r.wrong, 'for ' + plural(r.wrong, 'mistake')]);
-  if (r.revealed) l.push([-2 * r.revealed, `for ${plural(r.revealed, 'letter')} revealed`]);
+  if (r.wrong) l.push([-r.wrong, 'for ' + plural(r.wrong, 'wrong letter')]);
+  if (r.revealed) l.push([-r.revealed, `for ${plural(r.revealed, 'letter')} revealed`]);
   if (r.guesses) l.push([2, 'for the theme']);
   if (misses) l.push([-misses, `for ${misses} wrong ${misses == 1 ? 'guess' : 'guesses'}`]);
-  const low = l.reduce((a, b) => a + b[0], 0); if (low < 1) l.push([1 - low, 'for finishing']);
+  const low = l.reduce((a, b) => a + b[0], 0); if (low < 0) l.push([-low, 'so it stops at 0']);
   if (r.bare && count(q.given)) l.push([2, 'no starters']);
-  if (fastest(list, r.puzzle) == r.secs) l.push([3, 'fastest solve']);
+  if (first(r, list)) l.push([3, 'fastest solve']);
   if (r.guesses == 1 && r.themed >= 0 && sharpest(list, r.puzzle) == r.themed) l.push([2, 'fastest theme']);
   return l;
 }
@@ -104,7 +105,7 @@ function league(since) {
   const list = results(), dated = list.filter(r => find(r.puzzle)?.day >= since);
   return players().map(x => {
     const l = dated.filter(r => r.player == x.id);
-    return { ...x, solved: l.length, wins: l.filter(r => fastest(list, r.puzzle) == r.secs).length, points: l.reduce((a, r) => a + points(r, list), 0), streak: streak(x.id, list) };
+    return { ...x, solved: l.length, wins: l.filter(r => first(r, list)).length, points: l.reduce((a, r) => a + points(r, list), 0), streak: streak(x.id, list) };
   }).filter(x => x.solved || x.id == my.player.id).sort((a, b) => b.points - a.points);
 }
 const table = since => `<table><thead><tr><th>Name</th><th>Points</th><th>Solved</th><th>Fastest</th><th>Day streak</th></tr></thead><tbody>${league(since).map(x =>
@@ -156,6 +157,10 @@ function pagePast() {
     <section class="block"><h2>The first ten</h2><p>From before the daily puzzles. They don’t earn points.</p><div class="ten">${my.puzzles.extras.map(q => link(q, q.name)).join('')}</div></section></div>`);
 }
 
+function lesson() {
+  const l = my.family?.learned, and = a => a.map(esc).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  return `<section class="block"><h2>How the puzzles are picked</h2><p>Every week the site looks at how hard you all rated each puzzle, and how long you took compared with your usual, then picks the next set so that Gentle, Medium and Hard feel right to this family. ${l?.solves ? `This week’s used ${plural(l.solves, 'solve')} and ${plural(l.ratings, 'rating')}.` : 'It’s still going on guesswork, so please rate them.'}${l?.harder.length ? ` Harder for you than it expected: ${and(l.harder)}.` : ''}${l?.easier.length ? ` Easier: ${and(l.easier)}.` : ''} There are enough puzzles to last until ${date(my.puzzles.until)}.</p></section>`;
+}
 let allTime = false;
 function pageFamily() {
   const list = results(), mine = list.filter(r => r.player == my.player.id && find(r.puzzle)?.day).sort((a, b) => find(a.puzzle).day < find(b.puzzle).day ? -1 : 1);
@@ -163,9 +168,9 @@ function pageFamily() {
   const rated = every().map(q => [q, list.filter(r => r.puzzle == q.id && r.hard).map(r => r.hard)]).filter(x => x[1].length).map(([q, l]) => [q, l.reduce((a, b) => a + b) / l.length, l.length]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
   const loved = every().map(q => [q, (my.family?.votes || []).filter(v => v.puzzle == q.id).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   show(`<div class="pad"><section class="block"><h1>Family table</h1><div class="pick" id="span"><button aria-pressed="${!allTime}">This week</button><button aria-pressed="${allTime}">All time</button></div>${table(allTime ? '' : monday())}
-    <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. Naming the theme adds 2. You lose 1 for each Check that finds a mistake, 1 for each wrong theme and 2 for each letter revealed, but finishing always earns at least 1. Then there are bonuses: 3 for the fastest solve, 2 for the fastest theme (if you got it first time) and 2 for hiding the starters.</p></section>
+    <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. Naming the theme adds 2. You lose 1 for each wrong letter a check finds, 1 for each letter revealed and 1 for each wrong theme, but never go below 0. Then there are bonuses: 3 for the fastest solve with nothing revealed, 2 for the fastest theme (if you got it first time) and 2 for hiding the starters.</p></section>
     <section class="block"><h2>Your progress</h2>${mine.length ? `<div class="figs"><div><b>${mine.length}</b>solved</div><div><b>${streak(my.player.id, list)}</b>day streak</div>${Object.keys(LEVELS).map(v => `<div><b>${avg(mine.filter(r => find(r.puzzle).level == v))}</b>average, ${v}</div>`).join('')}</div>${mine.length > 2 ? `<svg id="chart" role="img" aria-label="Your solving times, oldest to newest"></svg><div class="keyline">${Object.entries(LEVELS).map(([k, v]) => `<span><i data-level="${k}"></i>${v}</span>`).join('')}</div>` : ''}` : '<p>Solve a daily puzzle and your times will build up here.</p>'}</section>
-    ${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Rated hardest: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
+    ${lesson()}${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Rated hardest: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
   $('span').onclick = e => { const b = e.target.closest('button'); if (b) { allTime = b == $('span').lastChild; pageFamily(); } };
   if ($('chart')) chart(mine);
 }
@@ -186,9 +191,17 @@ function pageMe() {
   show(`<div class="pad" style="max-width:620px"><section class="block"><h1>${esc(my.player.name)}</h1><p>Finished puzzles are saved for the family. Half-finished ones stay on this device.</p></section>
     <section class="block"><h2>Starters</h2><p>Every puzzle has only one solution, even without the letters you’re given. Hiding them earns 2 extra points.</p><div class="pick" id="hide"><button aria-pressed="${!my.hide}">Show the starters</button><button aria-pressed="${my.hide}">Hide the starters</button></div></section>
     <section class="block"><h2>The rules</h2><p>Which words can come up, and what counts for each theme.</p><div class="row"><button class="btn plain" id="fairall">What’s fair game?</button></div></section>
+    <section class="block"><h2>The numbers</h2><p>Every solve, time and rating, and what the site knew about each puzzle, as a spreadsheet file. It includes themes, so finish today’s first.</p><div class="row"><button class="btn plain" id="csv">Download everyone’s scores</button></div></section>
     <section class="block"><h2>Not ${esc(my.player.name)}?</h2><div class="row"><button class="btn plain" id="swap">Change player</button></div></section></div>`);
   $('hide').onclick = e => { const b = e.target.closest('button'); if (b) { my.hide = b == $('hide').lastChild; keep(); pageMe(); } };
   $('fairall').onclick = () => fairGame();
+  $('csv').onclick = async () => {
+    try {
+      const rows = await api('export'); if (!rows.length) return void ($('csv').textContent = 'Nothing to download yet');
+      const cell = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }, a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + [Object.keys(rows[0]).join(), ...rows.map(r => Object.values(r).map(cell).join())].join('\r\n')], { type: 'text/csv' })); a.download = 'codewords-scores.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (e) { $('csv').textContent = 'That didn’t work. Try again.'; }
+  };
   $('swap').onclick = () => { my.player = null; keep(); names(); };
 }
 
@@ -228,36 +241,41 @@ async function pageRoutes(id) {
 
 // The examples are words that aren't in any puzzle yet, so they give nothing away.
 const FAIR = {
-  "Ancient Egypt": "Gods, rulers and places are in, such as OSIRIS and THEBES. So are ordinary words, such as OBELISK.",
-  "Ancient Greece": "Ordinary words, such as HUBRIS, and creatures, such as the MINOTAUR. No named gods, people or places.",
-  "Ancient Rome": "Ordinary words and Roman titles, such as MOSAIC and TRIBUNE. No named gods, people or places.",
-  "Authors": "Surnames of well-known writers, such as AUSTEN. Every theme word is a name.",
+  "Ancient Egypt": "Gods, rulers and places are in, such as OSIRIS. So are ordinary words, such as PAPYRUS.",
+  "Ancient Greece": "Ordinary words, such as LABYRINTH and HUBRIS, and mythical creatures. No named gods, people or places.",
+  "Ancient Rome": "Ordinary words and Roman titles, such as BASILICA and TRIBUNE. No named gods, people or places.",
+  "Artists": "Surnames of painters and sculptors, mostly ones that are ordinary words too, such as PIPER and PALMER.",
+  "Authors": "Surnames of well-known writers, mostly ones that are ordinary words too, such as BURNS and WELLS.",
   "Ballet": "Steps, clothes, music and people, including the French terms, such as PIROUETTE.",
   "Biology": "Anything from a school or university course, such as OSMOSIS, from molecules up to whole animals.",
   "Birds": "Any bird, plus words to do with birds. British ones come up most, such as CURLEW.",
-  "British history": "People, places and battles are in, such as NELSON and AGINCOURT. So are ordinary words, such as CRUSADE.",
+  "British history": "People, places and battles are in, such as NELSON and AGINCOURT. So are ordinary words, such as MONASTERY.",
   "Chemistry": "Elements, lab kit and kinds of chemical, such as KRYPTON and ALKALI. No symbols.",
-  "Cocktails": "Named drinks, ingredients and bar kit, such as MOJITO and SHAKER.",
+  "Cocktails": "Named drinks, ingredients and bar kit, such as MIMOSA and GARNISH.",
+  "Composers": "Surnames, mostly ones that are ordinary words too, such as PART (Arvo Pärt) and MONK (Thelonious). Accents are left off.",
   "Current affairs": "Words you’d hear on the news, such as BALLOT. No named people, parties or countries.",
   "Literature": "Genres and technical terms, such as SONNET. Famous characters and one-word titles are in too.",
-  "Maps and exploration": "Map-reading, ships and travel, such as SEXTANT. No named explorers or countries.",
+  "Maps and exploration": "Map-reading, ships and travel, such as COMPASS. No named explorers or countries.",
   "Maths": "Shapes, kinds of number and technical terms, such as COSINE. No named mathematicians.",
-  "Mountains and ice": "Landforms, weather, wildlife and climbing kit, such as GLACIER and CRAMPON. No named mountains.",
-  "Philosophy": "Ideas and schools of thought, with a little Greek and Latin, such as NIHILISM and QUALIA. No named philosophers, but words made from them count, such as SOCRATIC.",
-  "Physics": "Particles, forces and kit, such as PENDULUM. Units count even if they’re named after someone, such as PASCAL.",
+  "Mountains and ice": "Landforms, weather, wildlife and climbing kit, such as SUMMIT and PITON. No named mountains.",
+  "Philosophers": "Surnames, with ones that are ordinary words too where possible, such as BACON.",
+  "Philosophy": "Ideas and schools of thought, with a little Greek and Latin, such as NIHILISM and QUALIA. No named philosophers, but words made from their names count.",
+  "Physics": "Particles, forces and kit, such as PENDULUM. Units count even if they’re named after someone, such as KELVIN.",
   "Poker": "Slang counts, so watch for everyday words with a second meaning, such as RIVER and WHALE.",
   "Political economy": "Money, trade, work and the state, such as TARIFF and MONOPOLY. No named economists or countries.",
+  "Politicians": "Surnames from any party, country or century, mostly ones that are ordinary words too, such as FORD and REEVES.",
   "Psychology": "Feelings, conditions, experiments and parts of the brain, such as ILLUSION. No named psychologists.",
-  "Rivers and coasts": "Landforms, boats and things people build by water, such as ESTUARY and WHARF. No named rivers or seas.",
-  "Sea life": "Fish, mammals, shellfish, seaweed and their body parts, such as NARWHAL.",
+  "Rivers and coasts": "Landforms, boats and things people build by water, such as ESTUARY and SLUICE. No named rivers or seas.",
+  "Scientists": "Surnames, mostly ones that are ordinary words or units too, such as BELL and KELVIN.",
+  "Sea life": "Fish, mammals, shellfish, seaweed and their body parts, such as PORPOISE.",
   "Trees and woodland": "Kinds of tree, parts of a tree, timber, and what lives in a wood, such as HAWTHORN.",
   "Volcanoes and rocks": "Rocks, minerals, gemstones and eruptions, such as BASALT.",
-  "Wine": "Grapes, regional wines, bottles and tasting words, such as MERLOT and CLARET.",
+  "Wine": "Grapes, regional wines, bottles and tasting words, such as MERLOT and CHIANTI.",
 };
 function fairGame(q) {
   const list = l => `<dl>${l.map(t => `<div><dt>${t}</dt><dd>${FAIR[t]}</dd></div>`).join('')}</dl>`, six = q?.options?.filter(t => FAIR[t]).sort() || [], rest = Object.keys(FAIR).filter(t => !six.includes(t));
   $('rules').innerHTML = `<div class="fair"><h2 id="rulestitle">What’s fair game?</h2>
-    <ul><li>Ordinary English words with British spelling, four to nine letters long.</li><li>No abbreviations, hyphens, apostrophes or two-word answers. Accents are left off.</li><li>Gentle puzzles start you off with three letters, Medium with two and Hard with one. Each has only one answer, checked by computer.</li><li>Plain plurals and past tenses, such as CATS and WALKED, hardly ever come up.</li><li>Proper names only appear in Ancient Egypt, Authors, British history and Literature. The puzzle tells you at the top if it has any.</li></ul>
+    <ul><li>Ordinary English words with British spelling, four to nine letters long.</li><li>No abbreviations, hyphens, apostrophes or two-word answers. Accents are left off.</li><li>No word comes up twice on the same day, and the six suspects always come from six different categories.</li><li>Gentle puzzles start you off with three letters, Medium with two and Hard with one. Each has only one answer, checked by computer.</li><li>Plain plurals and past tenses, such as CATS and WALKED, hardly ever come up.</li><li>Proper names only appear in Ancient Egypt, British history, Literature and the six themes about people (artists, authors, composers, philosophers, politicians and scientists). The puzzle tells you at the top if it has any that aren’t ordinary words as well.</li></ul>
     ${six.length ? `<h3>The six suspects</h3>${list(six)}<details><summary>All the other themes</summary>${list(rest)}</details>` : list(rest)}
     <div class="row"><button class="btn go" id="gotit">Got it</button></div></div>`;
   $('rules').showModal(); $('rules').scrollTop = 0;
@@ -272,25 +290,25 @@ $('title').innerHTML = tiles('CODEWORDS', 'OD');
 $('abc').innerHTML = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((r, i) => `<div>${[...r].map(c => `<button data-c="${c}">${c}</button>`).join('')}${i == 2 ? '<button id="del">Delete</button>' : ''}</div>`).join('');
 
 let p = null, KEY, GIVEN, THEME, SPOTS, bare;   // the open puzzle, its answers, its starters and its hidden theme
-let map, past, bad = new Set(), shown, tried, themed, secs, wrong, steps, done, at, rec, note = '', arm = false;
+let map, past, ruled = {}, shown, tried, themed, secs, wrong, steps, done, at, rec, note = '', arm = false;
 
 function save() {
   if (!p) return;
-  states()[p.id] = { map, shown, tried, themed, secs, wrong, route: steps, done, at, bare, rec };
+  states()[p.id] = { map, shown, tried, themed, secs, wrong, ruled, route: steps, done, at, bare, rec };
   keep();
 }
 function open(q) {
   p = q; KEY = atob(q.key).split('').reverse();
   [THEME, SPOTS] = q.secret ? JSON.parse(atob(q.secret)) : [null, []]; SPOTS = new Set(SPOTS);
   const s = states()[q.id] || {};
-  ({ shown = [], tried = [], themed = -1, secs = 0, wrong = 0, route: steps = [], done = false, at = null, rec = null } = s);
+  ({ shown = [], tried = [], themed = -1, secs = 0, wrong = 0, ruled = {}, route: steps = [], done = false, at = null, rec = null } = s);
   map = { ...s.map };
   const begun = steps.length || shown.length;   // once begun, a puzzle stays as it was: with starters or without
   bare = done || begun ? !!s.bare : my.hide;
   GIVEN = bare ? {} : q.given;
   for (const k in q.given) if (bare && !s.bare) delete map[k];
   Object.assign(map, GIVEN);
-  past = []; bad.clear(); note = ''; arm = false;
+  past = []; note = ''; arm = false;
   $('name').textContent = nameOf(q);
   $('about').textContent = `${bare && count(q.given) ? 'Starters hidden' : STARTERS[count(q.given)]}. ${q.about}`;
   $('back').textContent = q.day == today() ? 'Today' : 'Past puzzles'; $('back').href = q.day == today() ? '#today' : '#past';
@@ -299,6 +317,7 @@ function open(q) {
   $('key').innerHTML = KEY.map((_, i) => `<button data-n="${i + 1}"><small>${i + 1}</small><span></span></button>`).join('');
   draw();
 }
+const out = k => !!ruled[k]?.includes(map[k]);   // has a check already shown this letter is wrong here?
 const num = () => at ? p.grid[at[0]][at[1]] : 0;
 const right = () => THEME != null && tried.includes(THEME);
 const themes = () => p.options.map((h, i) => `<button data-i="${i}" class="${tried.includes(i) ? (i == THEME ? 'yes' : 'no') : ''}" ${right() || tried.includes(i) ? 'disabled' : ''}>${esc(h)}</button>`).join('');
@@ -309,7 +328,7 @@ function draw() {
   for (const b of document.querySelectorAll('#grid button,#key button')) {
     const k = +b.dataset.n, cell = b.dataset.y != null, here = cell && at && b.dataset.y == at[0] && b.dataset.x == at[1];
     b.lastChild.textContent = map[k] || '';
-    b.className = [k == n && !done && 'same', here && !done && 'here', GIVEN[k] && 'given', done && right() && cell && SPOTS.has(b.dataset.y * N + +b.dataset.x) && 'on', bad.has(k) && 'bad'].filter(Boolean).join(' ');
+    b.className = [k == n && !done && 'same', here && !done && 'here', GIVEN[k] && 'given', done && right() && cell && SPOTS.has(b.dataset.y * N + +b.dataset.x) && 'on', out(k) && 'bad'].filter(Boolean).join(' ');
     b.setAttribute('aria-label', `${cell ? `Row ${+b.dataset.y + 1}, column ${+b.dataset.x + 1}, number` : 'Number'} ${k}, ${map[k] || 'blank'}`);
     if (cell) b.tabIndex = here || (!at && b.dataset.y == 0 && b.dataset.x == first) ? 0 : -1;
   }
@@ -317,13 +336,13 @@ function draw() {
   if (THEME != null) { $('list').innerHTML = themes(); $('hunch').textContent = hunch(); }
   $('undo').disabled = !past.length || done; $('reveal').disabled = done;
   $('clear').textContent = done ? (arm ? 'Sure?' : 'Play again') : arm ? 'Sure?' : 'Clear';
-  $('check').textContent = done ? 'See results' : full ? 'Check my answer' : 'Check';
+  $('check').textContent = done ? 'See results' : full ? 'Check my answer' : 'Check all'; $('check1').disabled = done;
   $('check').classList.toggle('go', full);
   $('clock').textContent = short(secs);
-  $('say').textContent = note || (done ? `Solved in ${time(secs)}.` : full ? 'That’s all 26. Press Check when you’re ready.' : n ? `${n} is ${map[n] || 'blank'}${GIVEN[n] ? ', given' : ''}. ${plural(26 - count(map), 'letter')} to go.` : 'Tap a square, then a letter.');
+  $('say').textContent = note || (done ? `Solved in ${time(secs)}.` : full ? 'That’s all 26. Check your answer when you’re ready.' : n && out(n) ? `${n} isn’t ${map[n]}. You’ve already checked.` : n ? `${n} is ${map[n] || 'blank'}${GIVEN[n] ? ', given' : ''}. ${plural(26 - count(map), 'letter')} to go.` : 'Tap a square, then a letter.');
 }
 function say(t) { note = t; draw(); }
-function change(f) { past.push({ ...map }); if (past.length > 200) past.shift(); f(); bad.clear(); note = ''; arm = false; save(); draw(); }
+function change(f) { past.push({ ...map }); if (past.length > 200) past.shift(); f(); note = ''; arm = false; save(); draw(); }
 const log = (n, c) => { if (steps.length < 400) steps.push([n, c, secs]); };
 function put(c) {
   const n = num();
@@ -334,7 +353,7 @@ function put(c) {
   if (map[n] == c) return;
   const old = Object.keys(map).find(k => map[k] == c);
   change(() => { if (old) delete map[old]; map[n] = c; log(n, c); });
-  if (old) say(`${c} moved from ${old} to ${n}.`);
+  if (old && !out(n)) say(`${c} moved from ${old} to ${n}.`);
 }
 function del() { const n = num(); if (n && map[n] && !GIVEN[n] && !done) change(() => { delete map[n]; }); }
 function move(y, x) { at = [y, x]; note = ''; arm = false; draw(); save(); }
@@ -348,11 +367,12 @@ function step(dy, dx) {
 }
 function force(n) { const c = KEY[n - 1]; for (const k in map) if (map[k] == c) delete map[k]; map[n] = c; }
 
+const rule = n => { (ruled[n] ??= []).push(map[n]); wrong++; };   // each wrong letter found costs a point, but only the first time
 function check() {
   if (done) return won();
   const mine = Object.keys(map).filter(k => !GIVEN[k]);
-  bad = new Set(mine.filter(k => map[k] != KEY[k - 1]).map(Number)); arm = false;
-  if (bad.size) { wrong++; save(); return say(`${bad.size} of your ${mine.length} ${bad.size == 1 ? 'is' : 'are'} wrong, struck through in red.`); }
+  const bad = mine.filter(k => map[k] != KEY[k - 1]); arm = false;
+  if (bad.length) { bad.filter(k => !out(k)).forEach(rule); save(); return say(`${bad.length} of your ${mine.length} ${bad.length == 1 ? 'is' : 'are'} wrong, struck through in red.`); }
   if (count(map) < 26) return say(mine.length ? `All ${mine.length} right so far.` : 'Nothing to check yet.');
   done = true; note = '';
   secs = Math.max(1, secs);
@@ -376,7 +396,7 @@ function guess(i) {
 
 function won() {
   const d = $('won'), list = results(), r = list.find(r => r.player == my.player.id && r.puzzle == p.id) || rec, solvers = list.filter(r => r.puzzle == p.id).sort((a, b) => a.secs - b.secs);
-  const help = [r.revealed && `${plural(r.revealed, 'letter')} revealed`, r.wrong && `${plural(r.wrong, 'mistake')} caught by Check`].filter(Boolean).join(' and ') || 'no help';
+  const help = [r.revealed && `${plural(r.revealed, 'letter')} revealed`, r.wrong && `${plural(r.wrong, 'wrong letter')} found by checking`].filter(Boolean).join(' and ') || 'no help';
   const quick = sharpest(list, p.id), next = p.day && my.puzzles.daily.find(q => q.day == p.day && !list.some(r => r.player == my.player.id && r.puzzle == q.id));
   d.innerHTML = `<div class="win"><h2 id="wontitle" aria-label="Solved">${tiles('SOLVED')}</h2><p>${time(r.secs)}, with ${help}${r.bare && count(p.given) ? ' and no starters' : ''}.${p.day ? ` That’s ${plural(points(r, list), 'point')}.` : ''}</p>${p.day ? `<p class="sums">${parts(r, list).map(([n, w], i) => `<span>${i && n > 0 ? '+' : ''}${String(n).replace('-', '−')} ${w}</span>`).join('')}</p>` : ''}</div>
   <div class="more">
@@ -404,7 +424,16 @@ press('key', b => { for (let y = 0; y < N; y++) { const x = p.grid[y].indexOf(+b
 press('abc', b => b.id == 'del' ? del() : put(b.dataset.c));
 press('list', b => guess(+b.dataset.i));
 press('check', check);
-press('undo', () => { map = past.pop(); shown.forEach(force); bad.clear(); note = ''; save(); draw(); });
+press('check1', () => {
+  const n = num();
+  if (!n) return say('Pick the letter you want checked.');
+  if (!map[n]) return say(`There’s no letter at ${n} yet.`);
+  if (GIVEN[n]) return say(`${n} is one of the starters.`);
+  if (out(n)) return say(`${n} isn’t ${map[n]}. You’ve already checked.`);
+  if (map[n] == KEY[n - 1]) return say(`Yes, ${n} is ${map[n]}.`);
+  rule(n); save(); say(`No, ${n} isn’t ${map[n]}.`);
+});
+press('undo', () => { map = past.pop(); shown.forEach(force); note = ''; save(); draw(); });
 press('reveal', () => {
   const n = num();
   if (!n) return say('Pick the square you want revealed.');
@@ -414,8 +443,8 @@ press('reveal', () => {
 });
 press('clear', () => {
   if (!arm) { arm = true; return say(done ? 'Press again to play it once more. Your first time still counts.' : 'Press again to clear the grid. The clock keeps going.'); }
-  arm = false; bad.clear(); note = ''; past = []; at = null;
-  if (done) { done = false; secs = 0; wrong = 0; shown = []; steps = []; bare = my.hide; GIVEN = bare ? {} : p.given; }
+  arm = false; note = ''; past = []; at = null;
+  if (done) { done = false; secs = 0; wrong = 0; ruled = {}; shown = []; steps = []; bare = my.hide; GIVEN = bare ? {} : p.given; }
   map = { ...GIVEN }; shown.forEach(force); save(); draw();
 });
 

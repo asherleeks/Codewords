@@ -108,10 +108,10 @@ tr.me td:first-child{padding-left:6px}
 #abc button{flex:0 1 calc((100% - 45px)/10);height:var(--bh,43px);border-radius:6px;background:var(--key);font-weight:700;font-size:18px}
 #abc button.used{opacity:.42}
 #abc #del{flex-basis:calc((100% - 45px)/10*2 + 5px);font-size:15px}
-#acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.7fr);gap:6px}
-#acts button{height:46px;border-radius:6px;background:var(--line);color:#fff;font-weight:700;font-size:15px}
+#acts{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) repeat(2,minmax(0,1fr)) minmax(0,1.25fr);gap:5px}
+#acts button{height:48px;padding:0 3px;border-radius:6px;background:var(--line);color:#fff;font-weight:700;font-size:14px;line-height:1.15}
 #acts button:disabled{opacity:.4;cursor:default}
-#acts #check{font-size:17px;font-weight:800}
+#acts #check{font-size:15px;font-weight:800}
 #acts #check.go{background:var(--mark);color:#160a0f;box-shadow:inset 0 0 0 3px #160a0f;opacity:1}
 #guess{display:grid;gap:7px;margin-top:4px}
 #guess h2{font-size:16px;line-height:1.3}

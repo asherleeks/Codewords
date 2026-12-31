@@ -2,11 +2,13 @@
 //   - exactly one answer, with its starters and without them, against about 233,000 words
 //   - that answer is the one in the key, and every word in it is in the list
 //   - the grid is 13 by 13, symmetrical and uses all 26 numbers
-//   - three puzzles a day with no missing days, and 3, 2 and 1 starters
+//   - 3, 2 and 1 starters, and a theme the site knows about
+//   - a rehearsal of every week to come, to make sure the picking follows its own rules
 // If anything is wrong it says so and stops the update, and the live site stays as it was.
 
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { learn, plan, add, gap, monday, related, close, THEMES, SPARE } from '../src/ranker.js';
 
 const here = new URL('.', import.meta.url), bank = JSON.parse(readFileSync(new URL('../src/bank.json', here)));
 const list = gunzipSync(readFileSync(new URL('words.txt.gz', here))).toString().split('\n'), known = new Set(list);
@@ -50,26 +52,51 @@ function answers(E, given, most = 3) {
   return found;
 }
 
-const wrong = [], STARTERS = { gentle: 3, medium: 2, hard: 1 }, all = [...bank.daily, ...bank.extras];
-for (const q of all) {
-  const bad = t => wrong.push(`${q.id}: ${t}`), g = q.grid, key = Buffer.from(q.key, 'base64').toString().split('').reverse().join(''), E = entries(g);
+const wrong = [], old = [...bank.daily, ...bank.extras];
+function look(id, q, starts, theme) {
+  const bad = t => wrong.push(`${id}: ${t}`), g = q.grid, key = Buffer.from(q.key, 'base64').toString().split('').reverse().join(''), E = entries(g);
   if (g.length != 13 || g.some(r => r.length != 13)) bad('the grid isn’t 13 by 13');
   if (g.some((r, y) => r.some((n, x) => !n != !g[12 - y][12 - x]))) bad('the grid isn’t symmetrical');
   if (new Set(g.flat().filter(Boolean)).size != 26 || new Set(key).size != 26) bad('it doesn’t use all 26 letters once');
-  for (const n in q.given) if (key[n - 1] != q.given[n]) bad(`starter ${n} doesn’t match the key`);
-  for (const e of E) { const w = e.map(n => key[n - 1]).join(''); if (!known.has(w.toLowerCase())) bad(`${w} isn’t in the word list`); }
-  if (q.day && Object.keys(q.given).length != STARTERS[q.level]) bad(`a ${q.level} puzzle should have ${STARTERS[q.level]} starters`);
-  if (q.options && (new Set(q.options).size != 6 || !(JSON.parse(Buffer.from(q.secret, 'base64'))[0] in q.options))) bad('the themes aren’t right');
-  for (const [how, given] of [['with its starters', q.given], ['without its starters', {}]]) {
-    const a = answers(E, given);
-    if (a.length != 1) bad(`${a.length || 'no'}${a.length > 2 ? ' or more' : ''} answers ${how}: ${a.slice(0, 2).map(k => E.map(e => e.map(n => k[n - 1]).join('')).filter((w, i) => w != E[i].map(n => key[n - 1]).join('')).join(' ') || 'the right one').join(' / ')}`);
+  const words = E.map(e => e.map(n => key[n - 1]).join(''));
+  for (const w of words) if (!known.has(w.toLowerCase())) bad(`${w} isn’t in the word list`);
+  if (new Set(words).size != words.length) bad('it has the same word twice');
+  if (q.words && [...q.words].sort().join() != words.map(w => w.toLowerCase()).sort().join()) bad('its word list doesn’t match the grid');
+  if (theme && !THEMES.includes(theme)) bad(`the site doesn’t know the theme ${theme}`);
+  for (const given of [{}, ...starts]) {
+    const how = Object.keys(given).length ? `with ${Object.keys(given).length} starters` : 'without starters', a = answers(E, given);
+    for (const n in given) if (key[n - 1] != given[n]) bad(`starter ${n} doesn’t match the key`);
+    if (a.length != 1) bad(`${a.length || 'no'}${a.length > 2 ? ' or more' : ''} answers ${how}: ${a.slice(0, 2).map(k => E.map(e => e.map(n => k[n - 1]).join('')).filter((w, i) => w != words[i]).join(' ') || 'the right one').join(' / ')}`);
     else if (a[0] != key) bad(`the only answer ${how} isn’t the one in the key`);
   }
 }
-const days = [...new Set(bank.daily.map(q => q.day))].sort();
-for (const d of days) if (bank.daily.filter(q => q.day == d).map(q => q.level).join() != 'gentle,medium,hard') wrong.push(`${d}: should have a gentle, a medium and a hard puzzle`);
-for (let i = 1; i < days.length; i++) if (Date.parse(days[i]) - Date.parse(days[i - 1]) != 864e5) wrong.push(`there’s a gap between ${days[i - 1]} and ${days[i]}`);
-if (new Set(all.map(q => q.id)).size != all.length) wrong.push('two puzzles share an id');
+for (const q of old) look(q.id, q, [q.given]);
+for (const p of bank.pool) {
+  look(`puzzle ${p.n}`, p, Object.values(p.starts).map(s => s.given), p.theme);
+  for (const m of [1, 2, 3]) if (Object.keys(p.starts[m]?.given || {}).length != m) wrong.push(`puzzle ${p.n}: should have a version with ${m} starters`);
+}
+if (new Set(bank.pool.map(p => p.n)).size != bank.pool.length || new Set(old.map(q => q.id)).size != old.length) wrong.push('two puzzles share a number');
+
+// the rehearsal, with nobody's ratings to go on
+let day = add(bank.daily.at(-1).day, 1), stock = [...bank.pool], repeats = [];
+const past = bank.daily.map(q => ({ day: q.day, level: q.level, theme: q.theme, words: q.words, options: q.options }));
+while (stock.length >= 21 + SPARE) {
+  const days = []; for (let d = day; d <= add(monday(day), 6); d = add(d, 1)) days.push(d);
+  const week = plan(days, stock, past, learn([])).map(s => ({ ...s, ...bank.pool.find(p => p.n == s.n) }));
+  for (const s of week) {
+    if (s.options.length != 6 || !s.options.includes(s.theme)) wrong.push(`${s.day}: the suspects aren’t right`);
+    for (const q of [...past, ...week]) if (q != s && q.day <= s.day) {
+      const same = q.words.filter(w => s.words.includes(w));
+      if (q.day == s.day && same.length) wrong.push(`${s.day}: ${same.join(', ')} twice in a day`);
+      if (q.day == s.day && related(q.theme, s.theme)) wrong.push(`${s.day}: ${q.theme} and ${s.theme} on the same day`);
+      if (gap(q.day, s.day) == 1 && close(q.theme, s.theme)) wrong.push(`${s.day}: ${q.theme} the day before ${s.theme}`);
+      if (q.theme == s.theme && gap(q.day, s.day) < 5) wrong.push(`${s.day}: ${s.theme} again too soon`);
+    }
+  }
+  const all = week.flatMap(s => s.words); repeats.push(all.length - new Set(all).size);
+  past.push(...week.map(({ day, level, theme, words, options }) => ({ day, level, theme, words, options })));
+  stock = stock.filter(p => !week.some(s => s.n == p.n)); day = add(days.at(-1), 1);
+}
 
 if (wrong.length) { console.error(`Stopping: ${wrong.length} problem${wrong.length == 1 ? '' : 's'} with the puzzles.\n  ${wrong.join('\n  ')}`); process.exit(1); }
-console.log(`All ${all.length} puzzles have exactly one answer, with and without starters. They run to ${days.at(-1)}.`);
+console.log(`All ${old.length + bank.pool.length} puzzles have exactly one answer, with every set of starters and with none. In rehearsal they last until ${add(day, -1)}, with ${repeats.join(', ')} repeated words in each week.`);

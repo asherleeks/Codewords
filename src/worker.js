@@ -1,10 +1,12 @@
-// Hands out the puzzles, one day at a time, and keeps the family's scores.
+// Hands out the puzzles, one day at a time, and keeps the family's scores. Each week it works out what the family
+// finds hard (see ranker.js) and picks the next set of puzzles to suit.
 //
 // Everything except "is there a password yet?" and "here is the password" needs the family's token,
 // which the browser gets by entering the password once.
 
 import { DurableObject } from 'cloudflare:workers';
 import bank from './bank.json';
+import { learn, plan, add, monday, LEVELS, STARTERS, SPARE } from './ranker.js';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -14,9 +16,14 @@ const fail = (status, error) => json({ error }, status);
 // It is "today" as soon as today has started anywhere, so nobody waits for midnight in London.
 const latestDay = () => new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
 
-const puzzles = new Map(bank.extras.map(p => [p.id, p]));
-for (const p of bank.daily) puzzles.set(p.id, p);
-const released = id => { const p = puzzles.get(id); return !!p && (!p.day || p.day <= latestDay()); };
+// bank.daily is the first day, bank.extras the ten from before that, and bank.pool everything the weekly pick draws on
+const old = new Map([...bank.extras, ...bank.daily].map(p => [p.id, p])), pool = new Map(bank.pool.map(p => [p.n, p]));
+const idOf = s => s.day + '-' + 'abc'[LEVELS.indexOf(s.level)];
+const send = ({ facts, words, theme, ...p }) => p;            // leave out what would give the game away
+const dress = s => {                                          // a puzzle from the pool, made ready for its day
+  const p = pool.get(s.n), options = JSON.parse(s.options);
+  return { id: idOf(s), day: s.day, level: s.level, about: p.about, options, given: p.starts[STARTERS[s.level]].given, key: p.key, secret: btoa(JSON.stringify([options.indexOf(p.theme), JSON.parse(atob(p.spots))])), grid: p.grid };
+};
 
 export default {
   async fetch(request, env) {
@@ -43,10 +50,11 @@ export default {
     if (!await family.allowed(token)) return fail(401, 'Please enter the family password');
 
     if (what == 'puzzles' && !post) {
-      const day = latestDay();
-      return json({ extras: bank.extras, daily: bank.daily.filter(p => p.day <= day), until: bank.daily.at(-1)?.day });
+      const day = latestDay(), { rows, until } = await family.timetable(day);
+      return json({ extras: bank.extras.map(send), daily: [...bank.daily.filter(p => p.day <= day).map(send), ...rows.map(dress)], until });
     }
     if (what == 'family' && !post) return json(await family.everything());
+    if (what == 'export' && !post) return json(await family.table());
     if (what == 'routes' && !post) {
       const r = await family.routes(url.searchParams.get('puzzle') || '', url.searchParams.get('player') || '');
       return r ? json(r) : fail(403, 'Solve it first');
@@ -56,8 +64,8 @@ export default {
       return r.id ? json(r) : fail(400, r.error);
     }
     if (['result', 'theme', 'rate', 'vote'].includes(what) && post) {
-      if (!released(body.puzzle)) return fail(400, 'No such puzzle');
-      const day = puzzles.get(body.puzzle).day || '';
+      const id = String(body.puzzle), day = old.has(id) ? old.get(id).day || '' : await family.dayOf(id, latestDay());
+      if (day == null || day > latestDay()) return fail(400, 'No such puzzle');
       const r = await family.save(what, { ...body, day });
       return r.ok ? json(r) : fail(400, r.error);
     }
@@ -90,10 +98,62 @@ export class Family extends DurableObject {
         PRIMARY KEY (player, puzzle));
       CREATE TABLE IF NOT EXISTS vote (player TEXT NOT NULL, day TEXT NOT NULL, puzzle TEXT NOT NULL, PRIMARY KEY (player, day));
     `);
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS schedule (day TEXT NOT NULL, level TEXT NOT NULL, n INTEGER NOT NULL UNIQUE, options TEXT NOT NULL, PRIMARY KEY (day, level));
+      CREATE TABLE IF NOT EXISTS lesson (week TEXT PRIMARY KEY, model TEXT NOT NULL);
+    `);
     // added later: wrong theme guesses, and the time on the clock when the theme was guessed (-1 if it hasn't been, or isn't known)
     const has = this.sql.exec('SELECT * FROM result LIMIT 0').columnNames;
     if (!has.includes('misses')) this.sql.exec('ALTER TABLE result ADD COLUMN misses INTEGER NOT NULL DEFAULT 0');
     if (!has.includes('themed')) this.sql.exec('ALTER TABLE result ADD COLUMN themed INTEGER NOT NULL DEFAULT -1');
+  }
+
+  /* ---------- the weekly pick ---------- */
+
+  dayOf(id, latest) { const [, day, l] = /^(\d{4}-\d\d-\d\d)-([abc])$/.exec(id) || []; return day && day <= latest && this.sql.exec('SELECT 1 FROM schedule WHERE day = ? AND level = ?', day, LEVELS['abc'.indexOf(l)]).toArray().length ? day : null; }
+
+  async timetable(latest) {
+    const last = this.sql.exec('SELECT max(day) AS d FROM schedule').one().d || bank.daily.at(-1).day;
+    const count = () => bank.pool.length - this.sql.exec('SELECT count(*) AS n FROM schedule').one().n;
+    if (last < latest && count() >= 21 + SPARE) {
+      // if a pick is ever cut off part way, the next try does less work, so the site can't get stuck
+      const tries = +(this.setting('pick ' + latest) || 0);
+      this.sql.exec('INSERT OR REPLACE INTO setting VALUES (?, ?)', 'pick ' + latest, String(tries + 1)); await this.ctx.storage.sync();
+      this.pick(add(last, 1), latest, Math.round(12000 / 4 ** tries));
+      this.sql.exec("DELETE FROM setting WHERE name LIKE 'pick %'");
+    }
+    const left = count(), end = this.sql.exec('SELECT max(day) AS d FROM schedule').one().d || last;
+    return { rows: this.sql.exec('SELECT day, level, n, options FROM schedule WHERE day <= ? ORDER BY day, rowid', latest).toArray(), until: add(end, 7 * Math.max(0, Math.floor((left - SPARE) / 21))) };
+  }
+  pick(from, latest, effort) {        // fill every day from the first empty one to the end of this week
+    const days = []; for (let d = from; d <= add(monday(latest), 6); d = add(d, 1)) days.push(d);
+    const set = this.sql.exec('SELECT day, level, n, options FROM schedule').toArray(), used = new Set(set.map(s => s.n)), model = learn(this.lessons());
+    const past = [...bank.daily.map(p => ({ day: p.day, level: p.level, theme: p.theme, words: p.words, options: p.options })), ...set.filter(s => pool.has(s.n)).map(s => ({ day: s.day, level: s.level, theme: pool.get(s.n).theme, words: pool.get(s.n).words, options: JSON.parse(s.options) }))];
+    const spare = bank.pool.filter(p => !used.has(p.n));
+    this.ctx.storage.transactionSync(() => {
+      for (const s of plan(days, spare, past, model, effort)) this.sql.exec('INSERT INTO schedule VALUES (?, ?, ?, ?)', s.day, s.level, s.n, JSON.stringify(s.options));
+      this.sql.exec('INSERT OR REPLACE INTO lesson VALUES (?, ?)', from, JSON.stringify(model));
+    });
+  }
+  lessons() {                         // every solve, with what the ranker needs to know about the puzzle
+    const at = new Map(this.sql.exec('SELECT day, level, n FROM schedule').toArray().map(s => [idOf(s), s])), out = [];
+    for (const r of this.sql.exec('SELECT player, puzzle, secs, revealed, wrong, bare, hard FROM result ORDER BY at').toArray()) {
+      const o = old.get(r.puzzle), s = at.get(r.puzzle), p = s && pool.get(s.n); if (r.bare || (!o && !p)) continue;     // without starters it's a different puzzle
+      out.push({ player: r.player, theme: (o || p).theme, facts: o ? o.facts : p.starts[STARTERS[s.level]].facts, hard: r.hard, secs: r.secs + 60 * r.revealed + 30 * r.wrong });
+    }
+    return out;
+  }
+  table() {                           // every solve in one flat list, for anyone who wants to dig into the numbers
+    const at = new Map(this.sql.exec('SELECT day, level, n FROM schedule').toArray().map(s => [idOf(s), s])), name = new Map(this.sql.exec('SELECT id, name FROM player').toArray().map(p => [p.id, p.name]));
+    return this.sql.exec('SELECT * FROM result ORDER BY at').toArray().map(r => {
+      const o = old.get(r.puzzle), s = at.get(r.puzzle), p = s && pool.get(s.n), f = r.bare ? {} : o ? o.facts : p?.starts[STARTERS[s.level]].facts || {};
+      return { person: name.get(r.player), puzzle: r.puzzle, level: o ? o.level : s?.level, theme: (o || p)?.theme, rating: r.hard || '', seconds: r.secs, wrong_letters: r.wrong, revealed: r.revealed, starters_hidden: r.bare, theme_guesses: r.guesses || '', wrong_themes: r.misses, theme_seconds: r.themed < 0 ? '' : r.themed, finished: new Date(r.at).toISOString(), predicted_steps: f.steps ?? '', starters: f.starters ?? '', squares_filled: f.filled ?? '', word_rarity: f.rare ?? '', pattern: f.shape ?? '' };
+    });
+  }
+  learned() {                         // for the family page: what's been harder or easier than it looked
+    const l = this.sql.exec('SELECT model FROM lesson ORDER BY week DESC LIMIT 1').toArray()[0]; if (!l) return null;
+    const m = JSON.parse(l.model), t = Object.entries(m.themes).filter(([, v]) => v.ratings >= 3 && Math.abs(v.by) > .15).sort((a, b) => b[1].by - a[1].by);
+    return { ratings: m.ratings, solves: m.solves, harder: t.filter(x => x[1].by > 0).slice(0, 3).map(x => x[0]), easier: t.filter(x => x[1].by < 0).slice(-3).reverse().map(x => x[0]) };
   }
 
   setting(name) { return this.sql.exec('SELECT value FROM setting WHERE name = ?', name).toArray()[0]?.value; }
@@ -136,6 +196,7 @@ export class Family extends DurableObject {
       players: this.sql.exec('SELECT id, name FROM player ORDER BY joined').toArray(),
       results: this.sql.exec('SELECT player, puzzle, secs, wrong, revealed, bare, guesses, misses, themed, hard, at FROM result ORDER BY at').toArray(),
       votes: this.sql.exec('SELECT player, day, puzzle FROM vote').toArray(),
+      learned: this.learned(),
     };
   }
 

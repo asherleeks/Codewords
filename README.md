@@ -11,27 +11,34 @@ It runs on Cloudflare Workers. `public/` is the site, `src/worker.js` hands out 
 
 ## What it stores
 
-First names, solving times, mistakes, letters revealed, theme guesses and when they were made, ratings, favourites, and the order each person filled in the letters. That's kept in one small database in the Cloudflare account, and only someone with the family password can read it. Half-finished puzzles stay in the player's own browser.
+First names, solving times, wrong letters, letters revealed, theme guesses and when they were made, ratings, favourites, and the order each person filled in the letters. That's kept in one small database in the Cloudflare account, and only someone with the family password can read it. Half-finished puzzles stay in the player's own browser.
 
 People pick their own name from a list, so it relies on nobody pretending to be somebody else.
 
 ## The puzzles
 
-`src/bank.json` holds them all. `daily` has three for each day, and `extras` is the first ten.
+`src/bank.json` holds them all. `daily` is the first day, `extras` is the ten from before the site was a family one, and `pool` is what every later day is picked from. A puzzle in the pool has:
 
-- `id`: the date and a letter, such as `2027-01-04-b`
-- `level`: `gentle` (three starters), `medium` (two) or `hard` (one)
-- `options`: the six themes to choose from
-- `given`: the starter letters, by number
+- `n`, `theme`, `about`, `words`: its number, theme, one-line introduction and answers
+- `starts`: a version with 3, 2 and 1 starters, each with the starters (`given`) and what the ranker needs to know (`facts`)
 - `key`: the 26 answers in reverse number order, in base64
-- `secret`: base64 of `[answer, squares]`, where `answer` is a position in `options` and `squares` lists the cells of the theme words as `row * 13 + column`
+- `spots`: base64 of the squares that belong to theme words, as `row * 13 + column`
 - `grid`: 13 rows of 13 numbers, with 0 for a black square
 
-The base64 only stops anyone reading an answer by accident. A day's puzzles aren't sent out until that day has begun somewhere in the world.
+The base64 only stops anyone reading an answer by accident. A day's puzzles aren't sent out until that day has begun somewhere in the world, and the theme is left out of what's sent.
+
+## Picking each week's puzzles
+
+`src/ranker.js` does this, the first time anyone opens the site each week (weeks start on Monday).
+
+1. `learn` compares everybody's ratings and times with what it expected. It allows for some people being quicker, or harsher, than others, and for themes that turn out harder or easier than they look.
+2. `plan` picks 21 puzzles. No word comes up twice in a day. No two themes in a day are related, such as authors and literature, and the closest pairs aren't on neighbouring days either. A theme rests for at least five days. The six suspects come from six different categories, and none can be ruled out because it came up recently. After that, it aims for steady difficulty, few repeated words over any seven days, and an even spread of themes.
+
+Once a week has been picked it doesn't change. When the pool runs low the site stops adding days, and the family page says when that will be.
 
 ## The check
 
-`check/check.mjs` runs before every update. It makes sure each puzzle has exactly one answer, with and without its starters, against about 233,000 words of four to nine letters, along with a few simpler checks. If any puzzle fails, the update stops and the live site stays as it was. Run it yourself with `node check/check.mjs`.
+`check/check.mjs` runs before every update. It makes sure each puzzle has exactly one answer, with and without its starters, against about 233,000 words of four to nine letters, along with a few simpler checks. It then rehearses every week to come and checks the rules above. If anything fails, the update stops and the live site stays as it was. Run it yourself with `node check/check.mjs`.
 
 ## Changing anything
 
