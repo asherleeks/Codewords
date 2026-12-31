@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codewords</title>
+<meta name="description" content="Three codeword puzzles a day for the family.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+
+<header id="bar" hidden>
+  <a href="#today" id="title" aria-label="Codewords, today's puzzles"></a>
+  <nav>
+    <a href="#today">Today</a><a href="#past">Past</a><a href="#family">Family</a><a href="#me" id="who"></a>
+  </nav>
+</header>
+
+<main id="page"></main>
+
+<main id="play" hidden>
+  <div id="head">
+    <a class="back" id="back" href="#today">Today</a><span id="clock" aria-label="Time so far"></span>
+    <h1 id="name"></h1>
+    <p id="about"></p>
+    <div class="small"><button id="fair">What’s fair game?</button><button id="print">Print</button></div>
+  </div>
+  <section id="grid" aria-label="Codeword grid"></section>
+  <section id="side">
+    <div id="key" aria-label="Number key"></div>
+    <p id="say" role="status"></p>
+    <div id="abc" aria-label="Letters"></div>
+    <div id="acts">
+      <button id="undo">Undo</button><button id="reveal">Reveal</button><button id="clear">Clear</button><button id="check">Check</button>
+    </div>
+    <div id="guess">
+      <h2 id="hunch" role="status"></h2>
+      <div class="themes" id="list"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="won" aria-labelledby="wontitle"></dialog>
+<dialog id="rules" aria-labelledby="rulestitle"></dialog>
+
+<noscript><p style="padding:16px">These puzzles need JavaScript switched on.</p></noscript>
+<script src="app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  // Cloudflare reads this file every time the repository changes.
+  "name": "codewords",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+
+  // The site itself. Only /api/ goes through the code in src/worker.js.
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+
+  // One small database for the family's names and scores. Cloudflare creates it on the first deploy.
+  "durable_objects": { "bindings": [{ "name": "FAMILY", "class_name": "Family" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Family"] }]
+}
