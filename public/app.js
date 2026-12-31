@@ -467,7 +467,8 @@ function fromOldSite() {
   localStorage.removeItem(STORE + '-import');
   const THEMES = ['Ancient Egypt', 'Ancient Greece', 'Ancient Rome', 'Birds', 'Cocktails', 'Current affairs', 'Maps and exploration', 'Mountains and ice', 'Philosophy', 'Poker', 'Political economy', 'Rivers and coasts', 'Sea life', 'Trees and woodland', 'Volcanoes and rocks', 'Wine'];
   for (const q of my.puzzles.extras) {
-    const s = old[q.id]; if (!s?.map || states()[q.id]) continue;
+    const s = old[q.id], now = states()[q.id];
+    if (!s?.map || now?.rec || now?.done || (now && count(now.map) >= count(s.map))) continue;   // keep whichever is further on
     const answer = q.secret && JSON.parse(atob(q.secret))[0], tried = (s.tried || []).map(i => q.options?.indexOf(THEMES[i])).filter(i => i >= 0), got = q.secret && tried.includes(answer), guesses = got ? Math.min(6, s.tried.length) : 0;
     const secs = Math.max(1, s.secs | 0), revealed = (s.shown || []).length;
     states()[q.id] = { map: s.map, shown: s.shown || [], tried, secs, wrong: 0, route: [], done: !!s.done, at: s.at || null, bare: !!s.bare, rec: s.done ? { secs, wrong: 0, revealed, bare: s.bare ? 1 : 0, guesses, misses: Math.max(0, guesses - 1), themed: -1, hard: 0, at: Date.now() } : null };

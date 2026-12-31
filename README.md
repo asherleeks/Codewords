@@ -39,4 +39,4 @@ The base64 only stops anyone reading an answer by accident. A day's puzzles aren
 - To try it on your own computer, run `npm install` and then `npm run dev`.
 - To start the scores again or change the password, delete the Worker in Cloudflare and import it again. That erases every score.
 
-The files outside `public/`, `src/` and `check/` are the old GitHub Pages site.
+The `index.html` outside `public/` is all that’s left of the old GitHub Pages site. It forwards people to the new address, and takes their saved puzzles with them the first time.

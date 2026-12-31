@@ -3,47 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Codewords</title>
-<meta name="description" content="Ten codeword puzzles to play in your browser, from gentle to fiendish.">
+<title>Codewords has moved</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
+<style>:root{color-scheme:light dark}body{font:500 18px/1.5 Arial,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px}a{font-weight:700}</style>
 </head>
 <body>
-
-<main id="home">
-  <header>
-    <h1 aria-label="Codewords"><span id="title" aria-hidden="true"></span></h1>
-    <button id="hide" role="switch" aria-checked="false"><i></i>Hide the starters</button>
-  </header>
-  <nav id="wall" aria-label="Puzzles"></nav>
-</main>
-
-<main id="play" hidden>
-  <header>
-    <a class="back" href="#home">All puzzles</a>
-    <h1 id="name"></h1>
-    <p id="about"></p>
-  </header>
-  <section id="grid" aria-label="Codeword grid"></section>
-  <section id="side">
-    <div id="key" aria-label="Number key"></div>
-    <p id="say" role="status"></p>
-    <div id="abc" aria-label="Letters"></div>
-    <div id="acts">
-      <button id="undo">Undo</button><button id="check">Check</button><button id="reveal">Reveal</button><button id="clear">Clear</button>
-    </div>
-    <section id="guess">
-      <h2>What's the theme?</h2>
-      <p id="hunch" role="status"></p>
-      <div id="list"></div>
-    </section>
-    <p class="after"><button id="print">Print this puzzle</button><a id="next" href="#home">Next puzzle</a></p>
-  </section>
-</main>
-
-<noscript><p style="padding:16px">These puzzles need JavaScript switched on.</p></noscript>
-<script src="puzzles.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<h1>Codewords has moved</h1>
+<p>It’s now at <a id="go" href="https://codewords.asherleeks.workers.dev/">codewords.asherleeks.workers.dev</a>. Anything you’d started here comes with you.</p>
+<script>
+// Takes this browser's saved puzzles to the new site, the first time only.
+{
+  let to = document.getElementById('go').href;
+  try {
+    const saved = JSON.parse(localStorage.getItem('codewords') || 'null');
+    if (saved && !localStorage.getItem('codewords-moved')) {
+      const take = {};
+      for (const id in saved) if (saved[id] && saved[id].map) take[id] = saved[id];
+      if (Object.keys(take).length) to += '#import=' + encodeURIComponent(JSON.stringify(take));
+      localStorage.setItem('codewords-moved', '1');
+    }
+  } catch (e) {}
+  document.getElementById('go').href = to;
+  location.replace(to);
+}
+</script>
 </body>
 </html>
