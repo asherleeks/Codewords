@@ -29,6 +29,8 @@ People pick their own name from a list, so it relies on nobody pretending to be 
 
 The base64 only stops anyone reading an answer by accident. A day's puzzles aren't sent out until that day has begun somewhere in the world, and the theme is left out of what's sent.
 
+`src/notes.json` has a short note on how each theme word fits its theme. They're sent with each puzzle, and shown by the button that appears once it's solved and the theme has been named.
+
 ## Picking each week's puzzles
 
 `src/ranker.js` does this, the first time anyone opens the site each week (weeks start on Monday).

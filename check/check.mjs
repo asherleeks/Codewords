@@ -3,6 +3,7 @@
 //   - that answer is the one in the key, and every word in it is in the list
 //   - the grid is 13 by 13, symmetrical and uses all 26 numbers
 //   - 3, 2 and 1 starters, and a theme the site knows about
+//   - a note in notes.json for every theme word
 //   - a rehearsal of every week to come, to make sure the picking follows its own rules
 // If anything is wrong it says so and stops the update, and the live site stays as it was.
 
@@ -11,6 +12,7 @@ import { gunzipSync } from 'node:zlib';
 import { learn, plan, add, gap, monday, related, close, inSeason, THEMES, SPARE } from '../src/ranker.js';
 
 const here = new URL('.', import.meta.url), bank = JSON.parse(readFileSync(new URL('../src/bank.json', here)));
+const notes = JSON.parse(readFileSync(new URL('../src/notes.json', here)));
 const list = gunzipSync(readFileSync(new URL('words.txt.gz', here))).toString().split('\n'), known = new Set(list);
 const shape = w => { const seen = []; return w.map(c => { let i = seen.indexOf(c); if (i < 0) i = seen.push(c) - 1; return i; }).join(); };
 const byShape = new Map();
@@ -53,6 +55,18 @@ function answers(E, given, most = 3) {
 }
 
 const wrong = [], old = [...bank.daily, ...bank.extras];
+function green(q, spots) {            // the words made only of theme squares
+  const key = Buffer.from(q.key, 'base64').toString().split('').reverse(), on = new Set(spots), out = [];
+  for (const down of [false, true]) for (let a = 0; a < 13; a++) for (let b = 0, w = [];  b <= 13; b++) {
+    const y = down ? b : a, x = down ? a : b, n = b < 13 && q.grid[y][x];
+    if (n) w.push([key[n - 1], y * 13 + x]); else { if (w.length > 1 && w.every(c => on.has(c[1]))) out.push(w.map(c => c[0]).join('').toLowerCase()); w = []; }
+  }
+  return out;
+}
+function explained(id, q, theme, spots) {
+  const words = entries(q.grid).map(e => e.map(n => Buffer.from(q.key, 'base64').toString().at(-n)).join('').toLowerCase()), lit = green(q, spots).sort().join(' '), told = words.filter(w => notes[theme]?.[w]).sort().join(' ');
+  if (!lit || lit != told) wrong.push(`${id}: the green words are ${lit || 'missing'}, but the notes cover ${told || 'none'}`);
+}
 function look(id, q, starts, theme) {
   const bad = t => wrong.push(`${id}: ${t}`), g = q.grid, key = Buffer.from(q.key, 'base64').toString().split('').reverse().join(''), E = entries(g);
   if (g.length != 13 || g.some(r => r.length != 13)) bad('the grid isn’t 13 by 13');
@@ -70,9 +84,9 @@ function look(id, q, starts, theme) {
     else if (a[0] != key) bad(`the only answer ${how} isn’t the one in the key`);
   }
 }
-for (const q of old) look(q.id, q, [q.given]);
+for (const q of old) { look(q.id, q, [q.given]); if (q.secret) explained(q.id, q, q.theme, JSON.parse(atob(q.secret))[1]); }
 for (const p of bank.pool) {
-  look(`puzzle ${p.n}`, p, Object.values(p.starts).map(s => s.given), p.theme);
+  look(`puzzle ${p.n}`, p, Object.values(p.starts).map(s => s.given), p.theme); explained(`puzzle ${p.n}`, p, p.theme, JSON.parse(atob(p.spots)));
   for (const m of [1, 2, 3]) if (Object.keys(p.starts[m]?.given || {}).length != m) wrong.push(`puzzle ${p.n}: should have a version with ${m} starters`);
 }
 if (new Set(bank.pool.map(p => p.n)).size != bank.pool.length || new Set(old.map(q => q.id)).size != old.length) wrong.push('two puzzles share a number');

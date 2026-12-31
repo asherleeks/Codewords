@@ -124,6 +124,9 @@ tr.me td:first-child{padding-left:6px}
 /* finished */
 dialog{border:3px solid #160a0f;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:light-dark(#fff,#241a1f);color:var(--ink);overflow:auto}
 dialog::backdrop{background:#160a0fb0}
+#why{margin-top:8px;width:100%;height:42px;border-radius:6px;background:var(--mark);color:#160a0f;font-weight:800;font-size:15px;border:2px solid #160a0f}
+#why[hidden],#abc[hidden]{display:none}
+.why{line-height:1.6}
 .win{background:var(--mark);color:#160a0f;padding:20px;display:grid;gap:12px;border-bottom:3px solid #160a0f}
 .win .tiles{max-width:360px}
 .win .tiles b{background:#fff;box-shadow:0 0 0 2px #160a0f}

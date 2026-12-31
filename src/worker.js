@@ -6,6 +6,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import bank from './bank.json';
+import notes from './notes.json';
 import { learn, plan, add, monday, LEVELS, STARTERS, SPARE, inSeason } from './ranker.js';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
@@ -19,10 +20,15 @@ const latestDay = () => new Date(Date.now() + 14 * 3600e3).toISOString().slice(0
 // bank.daily is the first day, bank.extras the ten from before that, and bank.pool everything the weekly pick draws on
 const old = new Map([...bank.extras, ...bank.daily].map(p => [p.id, p])), pool = new Map(bank.pool.map(p => [p.n, p]));
 const idOf = s => s.day + '-' + 'abc'[LEVELS.indexOf(s.level)];
-const send = ({ facts, words, theme, ...p }) => p;            // leave out what would give the game away
+function why(p) {                     // how each theme word fits the theme, for the button that appears at the end
+  const key = atob(p.key).split('').reverse(), about = notes[p.theme], out = {}; if (!about) return;
+  for (const g of [p.grid, p.grid[0].map((_, x) => p.grid.map(r => r[x]))]) for (const r of g) { let w = ''; for (const n of [...r, 0]) if (n) w += key[n - 1]; else { w = w.toLowerCase(); if (Object.hasOwn(about, w)) out[w] = about[w]; w = ''; } }
+  return btoa(encodeURIComponent(JSON.stringify(out)));
+}
+const send = ({ facts, words, theme, ...p }) => ({ ...p, why: why({ ...p, theme }) });   // leave out what would give the game away
 const dress = s => {                                          // a puzzle from the pool, made ready for its day
   const p = pool.get(s.n), options = JSON.parse(s.options);
-  return { id: idOf(s), day: s.day, level: s.level, about: p.about, options, given: p.starts[STARTERS[s.level]].given, key: p.key, secret: btoa(JSON.stringify([options.indexOf(p.theme), JSON.parse(atob(p.spots))])), grid: p.grid };
+  return { id: idOf(s), day: s.day, level: s.level, about: p.about, options, given: p.starts[STARTERS[s.level]].given, key: p.key, secret: btoa(JSON.stringify([options.indexOf(p.theme), JSON.parse(atob(p.spots))])), grid: p.grid, why: why(p) };
 };
 
 export default {

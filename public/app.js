@@ -281,7 +281,7 @@ const FAIR = {
   "Rivers and coasts": "Landforms, boats and things people build by water, such as ESTUARY and SLUICE. No named rivers or seas.",
   "Scientists": "Surnames, mostly ones that are ordinary words or units too, such as BANKS and KELVIN.",
   "Sea life": "Fish, mammals, shellfish, seaweed and their body parts, such as PORPOISE.",
-  "Shakespeare’s characters": "First names, surnames and nicknames from any of the plays, mostly ones that are ordinary words too, such as PUCK and PISTOL.",
+  "Shakespeare’s characters": "First names, surnames, titles and nicknames from any of the plays, mostly ones that are ordinary words too, such as PUCK and PISTOL.",
   "Trees and woodland": "Kinds of tree, parts of a tree, timber, and what lives in a wood, such as HAWTHORN.",
   "Volcanoes and rocks": "Rocks, minerals, gemstones and eruptions, such as BASALT.",
   "Wine": "Grapes, regional wines, bottles and tasting words, such as MERLOT and CHIANTI.",
@@ -294,6 +294,12 @@ function fairGame(q) {
     <div class="row"><button class="btn go" id="gotit">Got it</button></div></div>`;
   $('rules').showModal(); $('rules').scrollTop = 0;
 }
+const notesFor = q => { try { return Object.entries(JSON.parse(decodeURIComponent(atob(q.why)))); } catch (e) { return []; } };
+function whyThese() {                 // how each of the green words fits the theme
+  $('rules').innerHTML = `<div class="fair"><h2 id="rulestitle">${esc(p.options[THEME])}</h2><p class="why">${notesFor(p).map(([w, n]) => `<b>${esc(w[0].toUpperCase() + w.slice(1))}</b>: ${esc(n)}.`).join(' ')}</p><div class="row"><button class="btn go" id="gotit">Got it</button></div></div>`;
+  $('rules').showModal(); $('rules').scrollTop = 0;
+}
+$('why').addEventListener('click', whyThese);
 $('rules').addEventListener('click', e => { if (e.target == $('rules') || e.target.id == 'gotit') $('rules').close(); });
 $('fair').addEventListener('click', () => fairGame(p));
 $('print').addEventListener('click', () => print());
@@ -347,7 +353,8 @@ function draw() {
     if (cell) b.tabIndex = here || (!at && b.dataset.y == 0 && b.dataset.x == first) ? 0 : -1;
   }
   for (const b of document.querySelectorAll('#abc [data-c]')) b.classList.toggle('used', used.has(b.dataset.c));
-  if (THEME != null) { $('list').innerHTML = themes(); $('hunch').textContent = hunch(); }
+  $('abc').hidden = done;             // nothing left to type
+  if (THEME != null) { $('list').innerHTML = themes(); $('hunch').textContent = hunch(); $('why').hidden = !(done && right() && notesFor(p).length); }
   $('undo').disabled = !past.length || done; $('reveal').disabled = done;
   $('clear').textContent = arm == 'clear' ? 'Sure?' : done ? 'Play again' : 'Clear';
   $('check').textContent = done ? 'See results' : full ? 'Check my answer' : arm == 'check' ? 'Sure?' : 'Check all'; $('check1').disabled = done;
@@ -427,7 +434,7 @@ function won() {
   const quick = sharpest(list, p.id), next = p.day && my.puzzles.daily.find(q => q.day == p.day && !list.some(r => r.player == my.player.id && r.puzzle == q.id));
   d.innerHTML = `<div class="win"><h2 id="wontitle" aria-label="Solved">${tiles('SOLVED')}</h2><p>${time(r.secs)}, with ${help}${r.bare && count(p.given) ? ' and no starters' : ''}.${scored(p) ? ` That’s ${plural(points(r, list), 'point')}.` : ''}</p>${scored(p) ? `<p class="sums">${parts(r, list).map(([n, w], i) => `<span>${i && n > 0 ? '+' : ''}${String(n).replace('-', '−')} ${w}</span>`).join('')}</p>` : ''}</div>
   <div class="more">
-    ${THEME != null ? `<section><h3>${right() ? esc(hunch()) : tried.length ? esc(hunch()) : 'So what’s the theme?'}</h3>${right() ? '' : `<div class="themes" id="wonthemes">${themes()}</div>`}</section>` : ''}
+    ${THEME != null ? `<section><h3>${right() ? esc(hunch()) : tried.length ? esc(hunch()) : 'So what’s the theme?'}</h3>${right() ? '' : `<div class="themes" id="wonthemes">${themes()}</div>`}${right() && notesFor(p).length ? '<div class="row"><button class="btn plain" data-why>Why these words?</button></div>' : ''}</section>` : ''}
     <section><h3>How hard was it?</h3><div class="pick" id="rate">${HARD.map((h, i) => `<button data-h="${i + 1}" aria-pressed="${rec?.hard == i + 1}">${h}</button>`).join('')}</div></section>
     <section><h3>${solvers.length > 1 ? 'The family so far' : 'You’re the first to solve it'}</h3>${solvers.length > 1 ? `<ol class="rank">${solvers.map(r => `<li><b>${esc(who(r.player))}</b><span>${time(r.secs)}</span>${scored(p) ? `<span>${plural(points(r, list), 'point')}</span>` : '<span></span>'}</li>`).join('')}</ol>${quick >= 0 ? `<p>Quickest to the theme: ${solvers.filter(r => r.guesses == 1 && r.themed == quick).map(r => esc(who(r.player))).join(' and ')}, at ${short(quick)}.</p>` : ''}` : ''}<div class="row"><a class="btn plain" href="#routes-${p.id}">Compare routes</a><button class="btn plain" id="share">Share</button></div></section>
     <div class="row">${next ? `<a class="btn go" href="#${next.id}">Next: ${LEVELS[next.level]}</a>` : `<a class="btn go" href="${$('back').getAttribute('href')}">${$('back').textContent}</a>`}<button class="btn plain" id="shut">Look at the grid</button></div>
@@ -437,7 +444,8 @@ function won() {
 $('won').addEventListener('click', async e => {
   const b = e.target.closest('button,a');
   if (e.target == $('won') || b?.id == 'shut' || b?.href) return $('won').close();
-  if (b?.dataset.i) guess(+b.dataset.i);
+  if (b && 'why' in b.dataset) whyThese();
+  else if (b?.dataset.i) guess(+b.dataset.i);
   else if (b?.dataset.h) { rec.hard = +b.dataset.h; save(); send('rate', { puzzle: p.id, hard: rec.hard }); won(); }
   else if (b?.id == 'share') {
     const text = `Codewords, ${fullName(p)}: ${time(rec.secs)}${rec.revealed ? `, ${rec.revealed} revealed` : looked(rec) ? '' : ', no help'}${rec.guesses ? `, theme on guess ${rec.guesses}` : ''}`, url = location.origin + location.pathname;
