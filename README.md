@@ -11,7 +11,7 @@ It runs on Cloudflare Workers. `public/` is the site, `src/worker.js` hands out 
 
 ## What it stores
 
-First names, solving times, mistakes, letters revealed, theme guesses, ratings, favourites, and the order each person filled in the letters. That's kept in one small database in the Cloudflare account, and only someone with the family password can read it. Half-finished puzzles stay in the player's own browser.
+First names, solving times, mistakes, letters revealed, theme guesses and when they were made, ratings, favourites, and the order each person filled in the letters. That's kept in one small database in the Cloudflare account, and only someone with the family password can read it. Half-finished puzzles stay in the player's own browser.
 
 People pick their own name from a list, so it relies on nobody pretending to be somebody else.
 
@@ -20,7 +20,7 @@ People pick their own name from a list, so it relies on nobody pretending to be 
 `src/bank.json` holds them all. `daily` has three for each day, and `extras` is the first ten.
 
 - `id`: the date and a letter, such as `2027-01-04-b`
-- `level`: `gentle`, `medium` or `hard`
+- `level`: `gentle` (three starters), `medium` (two) or `hard` (one)
 - `options`: the six themes to choose from
 - `given`: the starter letters, by number
 - `key`: the 26 answers in reverse number order, in base64
@@ -29,7 +29,9 @@ People pick their own name from a list, so it relies on nobody pretending to be 
 
 The base64 only stops anyone reading an answer by accident. A day's puzzles aren't sent out until that day has begun somewhere in the world.
 
-Each puzzle was checked by computer to have exactly one solution, even without its starters, against a list of about 277,000 words plus the theme words.
+## The check
+
+`check/check.mjs` runs before every update. It makes sure each puzzle has exactly one answer, with and without its starters, against about 233,000 words of four to nine letters, along with a few simpler checks. If any puzzle fails, the update stops and the live site stays as it was. Run it yourself with `node check/check.mjs`.
 
 ## Changing anything
 
@@ -37,4 +39,4 @@ Each puzzle was checked by computer to have exactly one solution, even without i
 - To try it on your own computer, run `npm install` and then `npm run dev`.
 - To start the scores again or change the password, delete the Worker in Cloudflare and import it again. That erases every score.
 
-The files outside `public/` and `src/` are the old GitHub Pages site.
+The files outside `public/`, `src/` and `check/` are the old GitHub Pages site.

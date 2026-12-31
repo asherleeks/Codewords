@@ -90,6 +90,10 @@ export class Family extends DurableObject {
         PRIMARY KEY (player, puzzle));
       CREATE TABLE IF NOT EXISTS vote (player TEXT NOT NULL, day TEXT NOT NULL, puzzle TEXT NOT NULL, PRIMARY KEY (player, day));
     `);
+    // added later: wrong theme guesses, and the time on the clock when the theme was guessed (-1 if it hasn't been, or isn't known)
+    const has = this.sql.exec('SELECT * FROM result LIMIT 0').columnNames;
+    if (!has.includes('misses')) this.sql.exec('ALTER TABLE result ADD COLUMN misses INTEGER NOT NULL DEFAULT 0');
+    if (!has.includes('themed')) this.sql.exec('ALTER TABLE result ADD COLUMN themed INTEGER NOT NULL DEFAULT -1');
   }
 
   setting(name) { return this.sql.exec('SELECT value FROM setting WHERE name = ?', name).toArray()[0]?.value; }
@@ -130,7 +134,7 @@ export class Family extends DurableObject {
   everything() {
     return {
       players: this.sql.exec('SELECT id, name FROM player ORDER BY joined').toArray(),
-      results: this.sql.exec('SELECT player, puzzle, secs, wrong, revealed, bare, guesses, hard, at FROM result ORDER BY at').toArray(),
+      results: this.sql.exec('SELECT player, puzzle, secs, wrong, revealed, bare, guesses, misses, themed, hard, at FROM result ORDER BY at').toArray(),
       votes: this.sql.exec('SELECT player, day, puzzle FROM vote').toArray(),
     };
   }
@@ -153,8 +157,10 @@ export class Family extends DurableObject {
         b.player, b.puzzle, b.day, b.secs, b.wrong, b.revealed, b.bare ? 1 : 0, Date.now(), JSON.stringify(b.route));
     } else if (!this.solved(b.player, b.puzzle)) return { error: 'Solve it first' };
     else if (what == 'theme') {
-      if (!whole(b.guesses, 1, 6)) return { error: 'That guess doesn’t look right' };
-      this.sql.exec('UPDATE result SET guesses = ? WHERE player = ? AND puzzle = ? AND guesses = 0', b.guesses, b.player, b.puzzle);
+      // guesses is 0 until the theme is right, then how many it took
+      const misses = b.misses ?? b.guesses - 1, at = b.at ?? -1;
+      if (!whole(misses, 0, 5) || !whole(at, -1, 360000) || (b.guesses !== 0 && b.guesses !== misses + 1)) return { error: 'That guess doesn’t look right' };
+      this.sql.exec('UPDATE result SET guesses = ?, misses = ?, themed = ? WHERE player = ? AND puzzle = ? AND guesses = 0 AND misses <= ?', b.guesses, misses, at, b.player, b.puzzle, misses);
     } else if (what == 'rate') {
       if (!whole(b.hard, 1, 5)) return { error: 'That rating doesn’t look right' };
       this.sql.exec('UPDATE result SET hard = ? WHERE player = ? AND puzzle = ?', b.hard, b.player, b.puzzle);

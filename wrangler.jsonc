@@ -5,6 +5,10 @@
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
 
+  // Before every update, check that each puzzle has exactly one answer. If one doesn't, the update stops
+  // and the site carries on as it was.
+  "build": { "command": "node check/check.mjs" },
+
   // The site itself. Only /api/ goes through the code in src/worker.js.
   "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
 

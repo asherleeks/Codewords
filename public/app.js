@@ -67,7 +67,7 @@ function results() {                  // everyone's, plus any of mine that haven
   const list = [...(my.family?.results || [])], mine = states();
   for (const id in mine) if (mine[id].rec) {
     const had = list.findIndex(r => r.player == my.player.id && r.puzzle == id), r = { player: my.player.id, puzzle: id, ...mine[id].rec };
-    if (had < 0) list.push(r); else list[had] = { ...list[had], guesses: list[had].guesses || r.guesses || 0, hard: r.hard || list[had].hard };
+    if (had < 0) list.push(r); else list[had] = { ...list[had], hard: r.hard || list[had].hard, ...(!list[had].guesses && (r.misses || 0) >= (list[had].misses || 0) && { guesses: r.guesses || 0, misses: r.misses || 0, themed: r.themed ?? -1 }) };
   }
   return list;
 }
@@ -78,10 +78,21 @@ function players() {
 }
 const who = id => players().find(x => x.id == id)?.name || 'Someone';
 const fastest = (list, id) => { const l = list.filter(r => r.puzzle == id); return l.length > 1 ? Math.min(...l.map(r => r.secs)) : 0; };
-function points(r, list) {
-  const q = find(r.puzzle); if (!q) return 0;
-  return Math.max(1, BASE[q.level] - r.wrong - 2 * r.revealed) + (r.bare && count(q.given) ? 2 : 0) + (r.guesses == 1 ? 1 : 0) + (fastest(list, r.puzzle) == r.secs ? 3 : 0);
+// the quickest to name the theme, counting only people who got it first time, so a wild guess at 0:01 is a gamble
+const sharpest = (list, id) => { const l = list.filter(r => r.puzzle == id), t = l.filter(r => r.guesses == 1 && r.themed >= 0).map(r => r.themed); return l.length > 1 && t.length ? Math.min(...t) : -1; };
+function parts(r, list) {             // where the points came from
+  const q = find(r.puzzle), misses = Math.max(r.misses || 0, (r.guesses || 0) - 1), l = [[BASE[q.level], LEVELS[q.level].toLowerCase() + ' puzzle']];
+  if (r.wrong) l.push([-r.wrong, 'for ' + plural(r.wrong, 'mistake')]);
+  if (r.revealed) l.push([-2 * r.revealed, `for ${plural(r.revealed, 'letter')} revealed`]);
+  if (r.guesses) l.push([2, 'for the theme']);
+  if (misses) l.push([-misses, `for ${misses} wrong ${misses == 1 ? 'guess' : 'guesses'}`]);
+  const low = l.reduce((a, b) => a + b[0], 0); if (low < 1) l.push([1 - low, 'for finishing']);
+  if (r.bare && count(q.given)) l.push([2, 'no starters']);
+  if (fastest(list, r.puzzle) == r.secs) l.push([3, 'fastest solve']);
+  if (r.guesses == 1 && r.themed >= 0 && sharpest(list, r.puzzle) == r.themed) l.push([2, 'fastest theme']);
+  return l;
 }
+const points = (r, list) => find(r.puzzle) ? parts(r, list).reduce((a, b) => a + b[0], 0) : 0;
 function streak(id, list) {
   const days = new Set(list.filter(r => r.player == id).map(r => find(r.puzzle)?.day));
   let d = today(), n = 0;
@@ -152,7 +163,7 @@ function pageFamily() {
   const rated = every().map(q => [q, list.filter(r => r.puzzle == q.id && r.hard).map(r => r.hard)]).filter(x => x[1].length).map(([q, l]) => [q, l.reduce((a, b) => a + b) / l.length, l.length]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
   const loved = every().map(q => [q, (my.family?.votes || []).filter(v => v.puzzle == q.id).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   show(`<div class="pad"><section class="block"><h1>Family table</h1><div class="pick" id="span"><button aria-pressed="${!allTime}">This week</button><button aria-pressed="${allTime}">All time</button></div>${table(allTime ? '' : monday())}
-    <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. You lose 1 for each Check that finds a mistake and 2 for each letter revealed, but always keep at least 1. There’s a bonus of 3 for the fastest time, 2 for hiding the starters and 1 for getting the theme first time.</p></section>
+    <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. Naming the theme adds 2. You lose 1 for each Check that finds a mistake, 1 for each wrong theme and 2 for each letter revealed, but finishing always earns at least 1. Then there are bonuses: 3 for the fastest solve, 2 for the fastest theme (if you got it first time) and 2 for hiding the starters.</p></section>
     <section class="block"><h2>Your progress</h2>${mine.length ? `<div class="figs"><div><b>${mine.length}</b>solved</div><div><b>${streak(my.player.id, list)}</b>day streak</div>${Object.keys(LEVELS).map(v => `<div><b>${avg(mine.filter(r => find(r.puzzle).level == v))}</b>average, ${v}</div>`).join('')}</div>${mine.length > 2 ? `<svg id="chart" role="img" aria-label="Your solving times, oldest to newest"></svg><div class="keyline">${Object.entries(LEVELS).map(([k, v]) => `<span><i data-level="${k}"></i>${v}</span>`).join('')}</div>` : ''}` : '<p>Solve a daily puzzle and your times will build up here.</p>'}</section>
     ${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Rated hardest: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
   $('span').onclick = e => { const b = e.target.closest('button'); if (b) { allTime = b == $('span').lastChild; pageFamily(); } };
@@ -217,7 +228,7 @@ async function pageRoutes(id) {
 
 // The examples are words that aren't in any puzzle yet, so they give nothing away.
 const FAIR = {
-  "Ancient Egypt": "Gods, rulers and places are in, such as OSIRIS and THEBES. So are ordinary words, such as PAPYRUS.",
+  "Ancient Egypt": "Gods, rulers and places are in, such as OSIRIS and THEBES. So are ordinary words, such as OBELISK.",
   "Ancient Greece": "Ordinary words, such as HUBRIS, and creatures, such as the MINOTAUR. No named gods, people or places.",
   "Ancient Rome": "Ordinary words and Roman titles, such as MOSAIC and TRIBUNE. No named gods, people or places.",
   "Authors": "Surnames of well-known writers, such as AUSTEN. Every theme word is a name.",
@@ -246,7 +257,7 @@ const FAIR = {
 function fairGame(q) {
   const list = l => `<dl>${l.map(t => `<div><dt>${t}</dt><dd>${FAIR[t]}</dd></div>`).join('')}</dl>`, six = q?.options?.filter(t => FAIR[t]).sort() || [], rest = Object.keys(FAIR).filter(t => !six.includes(t));
   $('rules').innerHTML = `<div class="fair"><h2 id="rulestitle">What’s fair game?</h2>
-    <ul><li>Ordinary English words with British spelling, four to nine letters long.</li><li>No abbreviations, hyphens, apostrophes or two-word answers. Accents are left off.</li><li>Plain plurals and past tenses, such as CATS and WALKED, hardly ever come up.</li><li>Proper names only appear in Ancient Egypt, Authors, British history and Literature. The puzzle tells you at the top if it has any.</li></ul>
+    <ul><li>Ordinary English words with British spelling, four to nine letters long.</li><li>No abbreviations, hyphens, apostrophes or two-word answers. Accents are left off.</li><li>Gentle puzzles start you off with three letters, Medium with two and Hard with one. Each has only one answer, checked by computer.</li><li>Plain plurals and past tenses, such as CATS and WALKED, hardly ever come up.</li><li>Proper names only appear in Ancient Egypt, Authors, British history and Literature. The puzzle tells you at the top if it has any.</li></ul>
     ${six.length ? `<h3>The six suspects</h3>${list(six)}<details><summary>All the other themes</summary>${list(rest)}</details>` : list(rest)}
     <div class="row"><button class="btn go" id="gotit">Got it</button></div></div>`;
   $('rules').showModal(); $('rules').scrollTop = 0;
@@ -261,18 +272,18 @@ $('title').innerHTML = tiles('CODEWORDS', 'OD');
 $('abc').innerHTML = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((r, i) => `<div>${[...r].map(c => `<button data-c="${c}">${c}</button>`).join('')}${i == 2 ? '<button id="del">Delete</button>' : ''}</div>`).join('');
 
 let p = null, KEY, GIVEN, THEME, SPOTS, bare;   // the open puzzle, its answers, its starters and its hidden theme
-let map, past, bad = new Set(), shown, tried, secs, wrong, steps, done, at, rec, note = '', arm = false;
+let map, past, bad = new Set(), shown, tried, themed, secs, wrong, steps, done, at, rec, note = '', arm = false;
 
 function save() {
   if (!p) return;
-  states()[p.id] = { map, shown, tried, secs, wrong, route: steps, done, at, bare, rec };
+  states()[p.id] = { map, shown, tried, themed, secs, wrong, route: steps, done, at, bare, rec };
   keep();
 }
 function open(q) {
   p = q; KEY = atob(q.key).split('').reverse();
   [THEME, SPOTS] = q.secret ? JSON.parse(atob(q.secret)) : [null, []]; SPOTS = new Set(SPOTS);
   const s = states()[q.id] || {};
-  ({ shown = [], tried = [], secs = 0, wrong = 0, route: steps = [], done = false, at = null, rec = null } = s);
+  ({ shown = [], tried = [], themed = -1, secs = 0, wrong = 0, route: steps = [], done = false, at = null, rec = null } = s);
   map = { ...s.map };
   const begun = steps.length || shown.length;   // once begun, a puzzle stays as it was: with starters or without
   bare = done || begun ? !!s.bare : my.hide;
@@ -291,7 +302,7 @@ function open(q) {
 const num = () => at ? p.grid[at[0]][at[1]] : 0;
 const right = () => THEME != null && tried.includes(THEME);
 const themes = () => p.options.map((h, i) => `<button data-i="${i}" class="${tried.includes(i) ? (i == THEME ? 'yes' : 'no') : ''}" ${right() || tried.includes(i) ? 'disabled' : ''}>${esc(h)}</button>`).join('');
-const hunch = () => right() ? `${p.options[THEME]} it is, on guess ${tried.length}${done ? ', marked in green' : ''}` : tried.length ? `Not ${p.options[tried.at(-1)]}. Try again.` : 'What’s the theme? Guess whenever you like.';
+const hunch = () => right() ? `${p.options[THEME]} it is, on guess ${tried.length}${done ? ', marked in green' : ''}` : tried.length ? `Not ${p.options[tried.at(-1)]}.${p.day ? ' Each wrong guess costs a point.' : ' Try again.'}` : p.day ? 'What’s the theme? The quickest right answer gets a bonus.' : 'What’s the theme? Guess whenever you like.';
 
 function draw() {
   const n = num(), used = new Set(Object.values(map)), full = count(map) == 26, first = p.grid[0].findIndex(Boolean);
@@ -346,16 +357,18 @@ function check() {
   done = true; note = '';
   secs = Math.max(1, secs);
   if (!rec) {                         // the first solve is the one that counts
-    rec = { secs, wrong, revealed: shown.length, bare: bare ? 1 : 0, guesses: right() ? tried.length : 0, hard: 0, at: Date.now() };
+    rec = { secs, wrong, revealed: shown.length, bare: bare ? 1 : 0, ...themeSoFar(), hard: 0, at: Date.now() };
     save(); send('result', { puzzle: p.id, secs, wrong, revealed: shown.length, bare, route: steps });
-    if (right()) send('theme', { puzzle: p.id, guesses: tried.length });
+    if (tried.length) send('theme', { puzzle: p.id, guesses: rec.guesses, misses: rec.misses, at: rec.themed });
   }
   save(); draw(); won();
 }
+const themeSoFar = () => ({ guesses: right() ? tried.length : 0, misses: tried.length - (right() ? 1 : 0), themed });
 function guess(i) {
   if (right() || tried.includes(i)) return;
   tried.push(i);
-  if (right() && rec && !rec.guesses) { rec.guesses = tried.length; send('theme', { puzzle: p.id, guesses: tried.length }); }
+  if (right()) themed = secs;
+  if (rec && !rec.guesses) { Object.assign(rec, themeSoFar()); send('theme', { puzzle: p.id, guesses: rec.guesses, misses: rec.misses, at: rec.themed }); }
   save(); draw(); if ($('won').open) won();
 }
 
@@ -364,12 +377,12 @@ function guess(i) {
 function won() {
   const d = $('won'), list = results(), r = list.find(r => r.player == my.player.id && r.puzzle == p.id) || rec, solvers = list.filter(r => r.puzzle == p.id).sort((a, b) => a.secs - b.secs);
   const help = [r.revealed && `${plural(r.revealed, 'letter')} revealed`, r.wrong && `${plural(r.wrong, 'mistake')} caught by Check`].filter(Boolean).join(' and ') || 'no help';
-  const next = p.day && my.puzzles.daily.find(q => q.day == p.day && !list.some(r => r.player == my.player.id && r.puzzle == q.id));
-  d.innerHTML = `<div class="win"><h2 id="wontitle" aria-label="Solved">${tiles('SOLVED')}</h2><p>${time(r.secs)}, with ${help}${r.bare && count(p.given) ? ' and no starters' : ''}.${p.day ? ` That’s ${plural(points(r, list), 'point')}.` : ''}</p></div>
+  const quick = sharpest(list, p.id), next = p.day && my.puzzles.daily.find(q => q.day == p.day && !list.some(r => r.player == my.player.id && r.puzzle == q.id));
+  d.innerHTML = `<div class="win"><h2 id="wontitle" aria-label="Solved">${tiles('SOLVED')}</h2><p>${time(r.secs)}, with ${help}${r.bare && count(p.given) ? ' and no starters' : ''}.${p.day ? ` That’s ${plural(points(r, list), 'point')}.` : ''}</p>${p.day ? `<p class="sums">${parts(r, list).map(([n, w], i) => `<span>${i && n > 0 ? '+' : ''}${String(n).replace('-', '−')} ${w}</span>`).join('')}</p>` : ''}</div>
   <div class="more">
     ${THEME != null ? `<section><h3>${right() ? esc(hunch()) : tried.length ? esc(hunch()) : 'So what’s the theme?'}</h3>${right() ? '' : `<div class="themes" id="wonthemes">${themes()}</div>`}</section>` : ''}
     <section><h3>How hard was it?</h3><div class="pick" id="rate">${HARD.map((h, i) => `<button data-h="${i + 1}" aria-pressed="${rec?.hard == i + 1}">${h}</button>`).join('')}</div></section>
-    <section><h3>${solvers.length > 1 ? 'The family so far' : 'You’re the first to solve it'}</h3>${solvers.length > 1 ? `<ol class="rank">${solvers.map(r => `<li><b>${esc(who(r.player))}</b><span>${time(r.secs)}</span>${p.day ? `<span>${plural(points(r, list), 'point')}</span>` : '<span></span>'}</li>`).join('')}</ol>` : ''}<div class="row"><a class="btn plain" href="#routes-${p.id}">Compare routes</a><button class="btn plain" id="share">Share</button></div></section>
+    <section><h3>${solvers.length > 1 ? 'The family so far' : 'You’re the first to solve it'}</h3>${solvers.length > 1 ? `<ol class="rank">${solvers.map(r => `<li><b>${esc(who(r.player))}</b><span>${time(r.secs)}</span>${p.day ? `<span>${plural(points(r, list), 'point')}</span>` : '<span></span>'}</li>`).join('')}</ol>${quick >= 0 ? `<p>Quickest to the theme: ${solvers.filter(r => r.guesses == 1 && r.themed == quick).map(r => esc(who(r.player))).join(' and ')}, at ${short(quick)}.</p>` : ''}` : ''}<div class="row"><a class="btn plain" href="#routes-${p.id}">Compare routes</a><button class="btn plain" id="share">Share</button></div></section>
     <div class="row">${next ? `<a class="btn go" href="#${next.id}">Next: ${LEVELS[next.level]}</a>` : `<a class="btn go" href="${$('back').getAttribute('href')}">${$('back').textContent}</a>`}<button class="btn plain" id="shut">Look at the grid</button></div>
   </div>`;
   if (!d.open) d.showModal();
@@ -402,7 +415,7 @@ press('reveal', () => {
 press('clear', () => {
   if (!arm) { arm = true; return say(done ? 'Press again to play it once more. Your first time still counts.' : 'Press again to clear the grid. The clock keeps going.'); }
   arm = false; bad.clear(); note = ''; past = []; at = null;
-  if (done) { done = false; secs = 0; wrong = 0; shown = []; steps = []; tried = []; bare = my.hide; GIVEN = bare ? {} : p.given; }
+  if (done) { done = false; secs = 0; wrong = 0; shown = []; steps = []; bare = my.hide; GIVEN = bare ? {} : p.given; }
   map = { ...GIVEN }; shown.forEach(force); save(); draw();
 });
 
@@ -457,7 +470,7 @@ function fromOldSite() {
     const s = old[q.id]; if (!s?.map || states()[q.id]) continue;
     const answer = q.secret && JSON.parse(atob(q.secret))[0], tried = (s.tried || []).map(i => q.options?.indexOf(THEMES[i])).filter(i => i >= 0), got = q.secret && tried.includes(answer), guesses = got ? Math.min(6, s.tried.length) : 0;
     const secs = Math.max(1, s.secs | 0), revealed = (s.shown || []).length;
-    states()[q.id] = { map: s.map, shown: s.shown || [], tried, secs, wrong: 0, route: [], done: !!s.done, at: s.at || null, bare: !!s.bare, rec: s.done ? { secs, wrong: 0, revealed, bare: s.bare ? 1 : 0, guesses, hard: 0, at: Date.now() } : null };
+    states()[q.id] = { map: s.map, shown: s.shown || [], tried, secs, wrong: 0, route: [], done: !!s.done, at: s.at || null, bare: !!s.bare, rec: s.done ? { secs, wrong: 0, revealed, bare: s.bare ? 1 : 0, guesses, misses: Math.max(0, guesses - 1), themed: -1, hard: 0, at: Date.now() } : null };
     if (s.done) { my.queue.push(['result', { player: my.player.id, puzzle: q.id, secs, wrong: 0, revealed, bare: !!s.bare, route: [] }]); if (got) my.queue.push(['theme', { player: my.player.id, puzzle: q.id, guesses }]); }
   }
   keep(); setTimeout(sync);
