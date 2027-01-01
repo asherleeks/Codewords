@@ -143,14 +143,10 @@ function pageToday() {
   const tally = set.map(q => [q, votes.filter(v => v.puzzle == q.id).length]).filter(t => t[1]);
   show(`<div class="datebar"><h1>${date(day)}</h1></div>
     ${set.length ? `<div id="day">${set.map(tile).join('')}</div>` : `<div class="datebar"><p>There’s no new puzzle today. The last batch ran until ${date(my.puzzles.until)}. There are plenty under <a href="#past">Past</a>.</p></div>`}
-    <div class="pad">${did.length > 1 ? `<section class="block"><h2>Which of today’s was your favourite?</h2><div class="pick" id="fav">${did.map(q => `<button data-id="${q.id}" aria-pressed="${q.id == pick}">${LEVELS[q.level]}</button>`).join('')}</div>${pick ? `<p class="quiet">So far: ${tally.map(([q, n]) => `${LEVELS[q.level]} ${n}`).join(', ')}</p>` : ''}</section>` : ''}
+    <div class="pad">${did.length > 1 ? `<section class="block"><h2>Which of today’s was your favourite?</h2>${favourite(day)}${pick ? `<p class="quiet">So far: ${tally.map(([q, n]) => `${LEVELS[q.level]} ${n}`).join(', ')}</p>` : ''}</section>` : ''}
     <section class="block"><h2>This week</h2>${table(monday())}${today() < START ? '<p class="quiet">These are practice scores. Everyone starts again from 0 on 1 January.</p>' : ''}</section></div>`);
 }
-$('page').addEventListener('click', e => {
-  const b = e.target.closest('#fav button'); if (!b) return;
-  const q = find(b.dataset.id); my.family.votes = my.family.votes.filter(v => v.player != my.player.id || v.day != q.day).concat({ player: my.player.id, day: q.day, puzzle: q.id });
-  send('vote', { puzzle: q.id }); pageToday();
-});
+$('page').addEventListener('click', e => { const b = e.target.closest('.fav button'); if (b) { vote(b.dataset.fav); pageToday(); } });
 
 function pagePast() {
   const list = results(), mine = id => list.find(r => r.player == my.player.id && r.puzzle == id);
@@ -164,6 +160,21 @@ function lesson() {
   const l = my.family?.learned, and = a => a.map(esc).join(', ').replace(/, ([^,]*)$/, ' and $1');
   return `<section class="block"><h2>How the puzzles are picked</h2><p>Every week the site looks at how hard you all found each puzzle for its level, and how long you took compared with your usual, then picks the next set so that Gentle, Medium and Hard feel right to this family. ${l?.solves ? `This week’s used ${plural(l.solves, 'solve')} and ${plural(l.ratings, 'rating')}.` : 'It’s still going on guesswork, so please rate them.'}${l?.harder.length ? ` Harder for you than it expected: ${and(l.harder)}.` : ''}${l?.easier.length ? ` Easier: ${and(l.easier)}.` : ''} There are enough puzzles to last until ${date(my.puzzles.until)}.</p></section>`;
 }
+function likes() {                    // what the votes for favourite have in common, and what that suggests
+  const l = my.family?.learned?.likes || { votes: 0, need: 20, hints: [] }, low = t => t[0].toLowerCase() + t.slice(1);
+  return `<section class="block"><h2>What makes a favourite</h2>${l.votes < l.need ? `<p>Once there are ${l.need} votes for favourite, the site will look for what they have in common every week, and suggest changes. So far it has ${l.votes || 'none'}.</p>`
+    : l.hints.length ? `<p>This week’s look at ${l.votes} votes found:</p><ul class="plainlist">${l.hints.map(h => `<li>${esc(h.says)}. <b>Worth trying:</b> ${esc(h.try)}.</li>`).join('')}</ul><p class="quiet">These are only suggestions. Nothing changes unless someone decides to.</p>`
+    : `<p>This week’s look at ${l.votes} votes found no clear pattern yet.</p>`}</section>`;
+}
+// asked once you've solved more than one of a day's puzzles
+const favourite = day => {
+  const did = my.puzzles.daily.filter(q => q.day == day && results().some(r => r.player == my.player.id && r.puzzle == q.id)), pick = my.family?.votes.find(v => v.day == day && v.player == my.player.id)?.puzzle;
+  return did.length > 1 ? `<div class="pick fav">${did.map(q => `<button data-fav="${q.id}" aria-pressed="${q.id == pick}">${LEVELS[q.level]}</button>`).join('')}</div>` : '';
+};
+function vote(id) {
+  const q = find(id); if (my.family) my.family.votes = my.family.votes.filter(v => v.player != my.player.id || v.day != q.day).concat({ player: my.player.id, day: q.day, puzzle: q.id });
+  send('vote', { puzzle: q.id });
+}
 let allTime = false;
 function pageFamily() {
   const list = results(), mine = list.filter(r => r.player == my.player.id && scored(find(r.puzzle))).sort((a, b) => find(a.puzzle).day < find(b.puzzle).day ? -1 : 1);
@@ -174,7 +185,7 @@ function pageFamily() {
     <p><b>${today() < START ? 'These are practice scores. Everyone starts again from 0 on 1 January.' : 'Scores count from 1 January 2027.'}</b></p>
     <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. Naming the theme adds 2. You lose 1 for each letter you check, right or wrong, 1 for each letter revealed and 1 for each wrong theme, but never go below 0. Checking a finished grid only costs you for the letters that are wrong. Then there are bonuses: 3 for the fastest solve with nothing revealed, 2 for the fastest theme (if you got it first time) and 2 for hiding the starters.</p></section>
     <section class="block"><h2>Your progress</h2>${mine.length ? `<div class="figs"><div><b>${mine.length}</b>solved</div><div><b>${streak(my.player.id, list)}</b>day streak</div>${Object.keys(LEVELS).map(v => `<div><b>${avg(mine.filter(r => find(r.puzzle).level == v))}</b>average, ${v}</div>`).join('')}</div>${mine.length > 2 ? `<svg id="chart" role="img" aria-label="Your solving times, oldest to newest"></svg><div class="keyline">${Object.entries(LEVELS).map(([k, v]) => `<span><i data-level="${k}"></i>${v}</span>`).join('')}</div>` : ''}` : '<p>Solve a daily puzzle and your times will build up here.</p>'}</section>
-    ${lesson()}${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Hardest for their level: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
+    ${lesson()}${likes()}${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Hardest for their level: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
   $('span').onclick = e => { const b = e.target.closest('button'); if (b) { allTime = b == $('span').lastChild; pageFamily(); } };
   if ($('chart')) chart(mine);
 }
@@ -257,18 +268,22 @@ const FAIR = {
   "Biology": "Anything from a school or university course, such as OSMOSIS, from molecules up to whole animals.",
   "Birds": "Any bird, plus words to do with birds. British ones come up most, such as CURLEW.",
   "British history": "People, places and battles are in, such as NELSON and AGINCOURT. So are ordinary words, such as MONASTERY.",
+  "British wildlife": "Animals, a few wild plants, and where they live, such as STOAT and DRAGONFLY. Mostly not birds, which have their own theme.",
   "Chemistry": "Elements, lab kit and kinds of chemical, such as KRYPTON and ALKALI. No symbols.",
   "Christmas": "Food, decorations, carols and stories, such as TINSEL and WREATH. Reindeer and characters are in, such as VIXEN. It only comes up from December to Twelfth Night.",
   "Cocktails": "Named drinks, ingredients and bar kit, such as MIMOSA and GARNISH.",
   "Composers": "Surnames, mostly ones that are ordinary words too, such as PART (Arvo Pärt) and MONK (Thelonious). Accents are left off.",
   "Cooking": "Techniques, kitchen kit and things you make along the way, such as SIMMER and COLANDER. Not ingredients in general.",
   "Current affairs": "Words you’d hear on the news, such as BALLOT. No named people, parties or countries.",
+  "Darwin’s favourite words": "Words that Darwin uses far more than most people do, such as VARIATION and OFFSPRING. They were counted in five of his books: The Voyage of the Beagle, The Origin of Species, The Descent of Man, The Expression of the Emotions, and the one about worms.",
   "Explorers": "Surnames of explorers by land, sea, ice and space, mostly ones that are ordinary words too, such as PARK and SCOTT.",
   "Halloween": "Costumes, creatures, games and general spookiness, such as CAULDRON and WITCH. It only comes up in October.",
   "Literature": "Genres and technical terms, such as SONNET. Famous characters and one-word titles are in too.",
   "London": "Areas, stations, landmarks and London life, such as CAMDEN and MONUMENT.",
   "Maps and exploration": "Map-reading, ships and travel, such as COMPASS. No named explorers or countries.",
   "Maths": "Shapes, kinds of number and technical terms, such as COSINE. No named mathematicians.",
+  "Military terms": "Ranks, units, weapons, kit and tactics, such as COLONEL and BATTALION. No named battles or generals.",
+  "Motown": "Singers, groups, songwriters and words from the big song titles, such as MARVIN and SMOKEY. Names are in.",
   "Mountains and ice": "Landforms, weather, wildlife and climbing kit, such as SUMMIT and PITON. No named mountains.",
   "Musical terms": "Notes, tempos, forms and voices, in English and Italian, such as VIVACE and SONATA. No composers or titles.",
   "Mythology": "Gods, heroes, creatures and objects from any mythology, such as MEDUSA and TRIDENT. Names are in.",
@@ -287,9 +302,12 @@ const FAIR = {
   "Shakespeare’s characters": "First names, surnames, titles and nicknames from any of the plays, mostly ones that are ordinary words too, such as PUCK and PISTOL.",
   "Star Wars": "Characters, planets, kit and film words, such as YODA and SENATE. Names are in.",
   "The Bible": "Books, people, places and things from either Testament, such as PSALM and GOLIATH. Names are in.",
+  "The Lord of the Rings": "Characters, places, creatures and objects, such as GANDALF and SHIRE, with a few from The Hobbit. Names are in.",
   "The Olympics": "Sports, equipment, ceremonies, host cities and famous champions, such as ARCHERY and SYDNEY. Summer and winter.",
+  "The Voyage of the Beagle": "Places, people, animals and things from Darwin’s book about the trip, such as TORTOISE and PATAGONIA. Names are in.",
   "Trees and woodland": "Kinds of tree, parts of a tree, timber, and what lives in a wood, such as HAWTHORN.",
   "US cities": "Cities and large towns, some of them ordinary words or better known somewhere else, such as MOBILE and SYRACUSE. No abbreviations or two-word names.",
+  "Vancouver": "Areas, streets, mountains, wildlife and the weather, such as GASTOWN and CANUCKS. Names are in.",
   "Volcanoes and rocks": "Rocks, minerals, gemstones and eruptions, such as BASALT.",
   "Wine": "Grapes, regional wines, bottles and tasting words, such as MERLOT and CHIANTI.",
 };
@@ -443,6 +461,7 @@ function won() {
   <div class="more">
     ${THEME != null ? `<section><h3>${right() ? esc(hunch()) : tried.length ? esc(hunch()) : 'So what’s the theme?'}</h3>${right() ? '' : `<div class="themes" id="wonthemes">${themes()}</div>`}${right() && notesFor(p).length ? '<div class="row"><button class="btn plain" data-why>Why these words?</button></div>' : ''}</section>` : ''}
     <section><h3>${p.day ? `How hard was it for a ${LEVELS[p.level]}?` : 'How hard was it?'}</h3><div class="pick" id="rate">${HARD.map((h, i) => `<button data-h="${i + 1}" aria-pressed="${rec?.hard == i + 1}">${h}</button>`).join('')}</div></section>
+    ${p.day && favourite(p.day) ? `<section><h3>${p.day == today() ? 'Which of today’s is your favourite?' : 'Which was your favourite that day?'}</h3>${favourite(p.day)}</section>` : ''}
     <section><h3>${solvers.length > 1 ? 'The family so far' : 'You’re the first to solve it'}</h3>${solvers.length > 1 ? `<ol class="rank">${solvers.map(r => `<li><b>${esc(who(r.player))}</b><span>${time(r.secs)}</span>${scored(p) ? `<span>${plural(points(r, list), 'point')}</span>` : '<span></span>'}</li>`).join('')}</ol>${quick >= 0 ? `<p>Quickest to the theme: ${solvers.filter(r => r.guesses == 1 && r.themed == quick).map(r => esc(who(r.player))).join(' and ')}, at ${short(quick)}.</p>` : ''}` : ''}<div class="row"><a class="btn plain" href="#routes-${p.id}">Compare routes</a><button class="btn plain" id="share">Share</button></div></section>
     <div class="row">${next ? `<a class="btn go" href="#${next.id}">Next: ${LEVELS[next.level]}</a>` : `<a class="btn go" href="${$('back').getAttribute('href')}">${$('back').textContent}</a>`}<button class="btn plain" id="shut">Look at the grid</button></div>
   </div>`;
@@ -453,6 +472,7 @@ $('won').addEventListener('click', async e => {
   if (e.target == $('won') || b?.id == 'shut' || b?.href) return $('won').close();
   if (b && 'why' in b.dataset) whyThese();
   else if (b?.dataset.i) guess(+b.dataset.i);
+  else if (b?.dataset.fav) { vote(b.dataset.fav); won(); }
   else if (b?.dataset.h) { rec.hard = +b.dataset.h; save(); send('rate', { puzzle: p.id, hard: rec.hard }); won(); }
   else if (b?.id == 'share') {
     const text = `Codewords, ${fullName(p)}: ${time(rec.secs)}${rec.revealed ? `, ${rec.revealed} revealed` : looked(rec) ? '' : ', no help'}${rec.guesses ? `, theme on guess ${rec.guesses}` : ''}`, url = location.origin + location.pathname;

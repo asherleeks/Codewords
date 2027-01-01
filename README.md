@@ -38,6 +38,8 @@ The base64 only stops anyone reading an answer by accident. A day's puzzles aren
 1. `learn` compares everybody's ratings and times with what it expected. Ratings are read against the level, so "easy" for a Hard means about Medium. It allows for some people being quicker, or harsher, than others, and for themes that turn out harder or easier than they look.
 2. `plan` picks 21 puzzles. No word comes up twice in a day. No two themes in a day are related, such as authors and literature, and the closest pairs aren't on neighbouring days either. A theme rests for at least five days. The six suspects come from six different categories, and none can be ruled out because it came up recently. After that, it aims for steady difficulty, few repeated words over any seven days, and an even spread of themes. Christmas only comes up from December to Twelfth Night, and Halloween only in October.
 
+At the same time, `src/likes.js` looks at the votes for favourite. Each vote is treated as a choice between the puzzles that person solved that day, and it checks whether level, difficulty, theme, number of theme words, names, word length and so on make a puzzle more likely to win. It needs 20 votes, and only speaks up when a pattern is clear (in tests on made-up families with no preferences, it raised a false alarm less than one week in ten). The family page shows what it found and what might be worth trying. It doesn't change the picks.
+
 Once a week has been picked it doesn't change. When the pool runs low the site stops adding days, and the family page says when that will be.
 
 ## The check

@@ -10,20 +10,22 @@ export const absolute = (rating, level) => level ? TARGET[level] + rating - 3 : 
 
 /* ---------- themes that belong together ---------- */
 
-const GROUPS = {
-  living: ['Birds', 'Sea life', 'Trees and woodland', 'Biology', 'Anatomy'],
-  earth: ['Mountains and ice', 'Rivers and coasts', 'Volcanoes and rocks', 'Maps and exploration', 'Sea life', 'Explorers'],
+export const GROUPS = {
+  living: ['Birds', 'Sea life', 'Trees and woodland', 'Biology', 'Anatomy', 'British wildlife'],
+  earth: ['Mountains and ice', 'Rivers and coasts', 'Volcanoes and rocks', 'Maps and exploration', 'Sea life', 'Explorers', 'The Voyage of the Beagle'],
   ancient: ['Ancient Egypt', 'Ancient Greece', 'Ancient Rome', 'British history', 'Mythology'],
   britain: ['British history', 'London'],
-  places: ['London', 'US cities', 'Maps and exploration'],
+  places: ['London', 'US cities', 'Vancouver', 'Maps and exploration'],
+  darwin: ['Darwin’s favourite words', 'The Voyage of the Beagle', 'Biology', 'Scientists', 'Explorers'],
+  war: ['Military terms', 'British history', 'Ancient Rome'],
   leisure: ['Cocktails', 'Wine', 'Poker', 'Cooking', 'Christmas'],
   festivals: ['Christmas', 'Halloween'],
   religion: ['The Bible', 'Saints', 'Christmas'],
-  popular: ['Star Wars', 'Rock bands', 'The Olympics'],
+  popular: ['Star Wars', 'Rock bands', 'The Olympics', 'Motown', 'The Lord of the Rings'],
   society: ['Political economy', 'Current affairs', 'Politicians', 'British history'],
   ideas: ['Philosophy', 'Philosophers', 'Psychology'],
-  science: ['Biology', 'Chemistry', 'Physics', 'Maths', 'Scientists', 'Astronomy'],
-  arts: ['Ballet', 'Literature', 'Authors', 'Composers', 'Artists', 'Musical terms', 'Architecture', 'Shakespeare’s characters', 'Rock bands'],
+  science: ['Biology', 'Chemistry', 'Physics', 'Maths', 'Scientists', 'Astronomy', 'Darwin’s favourite words'],
+  arts: ['Ballet', 'Literature', 'Authors', 'Composers', 'Artists', 'Musical terms', 'Architecture', 'Shakespeare’s characters', 'Rock bands', 'Motown', 'The Lord of the Rings'],
   people: ['Scientists', 'Philosophers', 'Authors', 'Composers', 'Artists', 'Politicians', 'Explorers', 'Shakespeare’s characters'],
 };
 export const THEMES = [...new Set(Object.values(GROUPS).flat())].sort();
@@ -43,6 +45,10 @@ const CLOSE = new Set([
   'Cooking|Wine', 'Cooking|Cocktails', 'Explorers|Maps and exploration', 'London|British history', 'London|Architecture',
   'The Bible|Saints', 'The Bible|Christmas', 'Saints|Christmas', 'Rock bands|Musical terms', 'Rock bands|Composers',
   'US cities|Politicians', 'US cities|Explorers', 'US cities|London', 'The Olympics|Ancient Greece', 'Halloween|Mythology', 'Star Wars|Astronomy',
+  'Motown|Rock bands', 'Motown|Musical terms', 'Motown|Composers', 'The Lord of the Rings|Star Wars', 'The Lord of the Rings|Literature',
+  'The Lord of the Rings|Authors', 'The Lord of the Rings|Mythology', 'Darwin’s favourite words|The Voyage of the Beagle', 'Darwin’s favourite words|Biology', 'Darwin’s favourite words|Scientists',
+  'The Voyage of the Beagle|Explorers', 'The Voyage of the Beagle|Maps and exploration', 'The Voyage of the Beagle|Sea life', 'British wildlife|Birds', 'British wildlife|Trees and woodland',
+  'British wildlife|Biology', 'British wildlife|Sea life', 'Vancouver|US cities', 'Vancouver|London', 'Vancouver|Explorers', 'Military terms|Ancient Rome',
 ].flatMap(p => [p, p.split('|').reverse().join('|')]));
 // Christmas is only for December and the twelve days after, and Halloween only for October
 export const inSeason = (theme, day) => { const d = day.slice(5); return theme == 'Christmas' ? d >= '12-01' || d <= '01-06' : theme == 'Halloween' ? d >= '10-01' && d <= '10-31' : true; };
@@ -57,7 +63,7 @@ function dice(text) {                 // repeatable random numbers from a piece 
   let h = 1779033703; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 3432918353) << 13 | h >>> 19;
   return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
-function solve(A, b) {                // plain Gaussian elimination
+export function solve(A, b) {                // plain Gaussian elimination
   const n = b.length, M = A.map((r, i) => [...r, b[i]]);
   for (let i = 0; i < n; i++) {
     let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k;
