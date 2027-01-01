@@ -128,7 +128,17 @@ dialog{border:3px solid #160a0f;padding:0;width:min(560px,calc(100vw - 24px));ma
 dialog::backdrop{background:#160a0fb0}
 #why{margin-top:8px;width:100%;height:42px;border-radius:6px;background:var(--mark);color:#160a0f;font-weight:800;font-size:15px;border:2px solid #160a0f}
 #why[hidden],#abc[hidden]{display:none}
-.why{line-height:1.6}
+.whytop{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 10px 14px 20px;background:var(--win);color:#160a0f;border-bottom:3px solid #160a0f}
+.whytop p{font-size:15px;margin-top:2px}
+.whytop button{flex:none;width:44px;height:44px;border-radius:6px;font-size:32px;line-height:1;font-weight:500}
+.why{margin:0;padding:4px 20px 12px}
+.why>div{display:grid;gap:7px;padding:13px 0}
+.why>div+div{border-top:1px solid light-dark(#160a0f2e,#fff1e633)}
+.why dd{margin:0;line-height:1.4;font-size:16px}
+.why .word{display:inline-flex;gap:2px;padding:2px;background:#160a0f}
+.why .word i{width:22px;height:25px;display:grid;place-items:center;background:var(--win);color:var(--pencil);font:400 21px/1 var(--hand)}
+@media(min-width:600px){#rules:has(.why){width:min(780px,calc(100vw - 24px))}.why>div{grid-template-columns:222px 1fr;gap:18px;align-items:center;padding:10px 0}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .win{background:var(--mark);color:#160a0f;padding:20px;display:grid;gap:12px;border-bottom:3px solid #160a0f}
 .win .tiles{max-width:360px}
 .win .tiles b{background:#fff;box-shadow:0 0 0 2px #160a0f}

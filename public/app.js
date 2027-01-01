@@ -330,7 +330,9 @@ function fairGame(q) {
 }
 const notesFor = q => { try { return Object.entries(JSON.parse(decodeURIComponent(atob(q.why)))); } catch (e) { return []; } };
 function whyThese() {                 // how each of the green words fits the theme
-  $('rules').innerHTML = `<div class="fair"><h2 id="rulestitle">${esc(p.options[THEME])}</h2><p class="why">${notesFor(p).map(([w, n]) => `<b>${esc(w[0].toUpperCase() + w.slice(1))}</b>: ${esc(n)}.`).join(' ')}</p><div class="row"><button class="btn go" id="gotit">Got it</button></div></div>`;
+const list = notesFor(p).sort((a, b) => a[0].localeCompare(b[0])), tiles = w => [...w.toUpperCase()].map(c => `<i>${esc(c)}</i>`).join('');
+  $('rules').innerHTML = `<div class="whytop"><div><h2 id="rulestitle">${esc(p.options[THEME])}</h2><p>The ${plural(list.length, 'green word')}</p></div><button id="gotit" aria-label="Close">×</button></div>
+    <dl class="why">${list.map(([w, n]) => `<div><dt><span class="sr">${esc(w)}</span><span class="word" aria-hidden="true">${tiles(w)}</span></dt><dd>${esc(n[0].toUpperCase() + n.slice(1))}.</dd></div>`).join('')}</dl>`;
   $('rules').showModal(); $('rules').scrollTop = 0;
 }
 $('why').addEventListener('click', whyThese);
