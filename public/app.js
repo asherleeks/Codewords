@@ -143,16 +143,23 @@ function pageToday() {
   const tally = set.map(q => [q, votes.filter(v => v.puzzle == q.id).length]).filter(t => t[1]);
   show(`<div class="datebar"><h1>${date(day)}</h1></div>
     ${set.length ? `<div id="day">${set.map(tile).join('')}</div>` : `<div class="datebar"><p>There’s no new puzzle today. The last batch ran until ${date(my.puzzles.until)}. There are plenty under <a href="#past">Past</a>.</p></div>`}
-    <div class="pad">${did.length > 1 ? `<section class="block"><h2>Which of today’s was your favourite?</h2>${favourite(day)}${pick ? `<p class="quiet">So far: ${tally.map(([q, n]) => `${LEVELS[q.level]} ${n}`).join(', ')}</p>` : ''}</section>` : ''}
+    <div class="pad">${catchUp()}${did.length > 1 ? `<section class="block"><h2>Which of today’s was your favourite?</h2>${favourite(day)}${pick ? `<p class="quiet">So far: ${tally.map(([q, n]) => `${LEVELS[q.level]} ${n}`).join(', ')}</p>` : ''}</section>` : ''}
     <section class="block"><h2>This week</h2>${table(monday())}${today() < START ? '<p class="quiet">These are practice scores. Everyone starts again from 0 on 1 January.</p>' : ''}</section></div>`);
 }
 $('page').addEventListener('click', e => { const b = e.target.closest('.fav button'); if (b) { vote(b.dataset.fav); pageToday(); } });
 
+const solved = id => results().find(r => r.player == my.player.id && r.puzzle == id);
+const link = (q, name) => { const r = solved(q.id), n = states()[q.id] && count(states()[q.id].map) > count(q.given); return `<a data-level="${q.level}" class="${r ? 'done' : ''}" href="#${q.id}">${name}<br>${r ? short(r.secs) : n ? 'Started' : ''}</a>`; };
+const dayRow = d => `<div class="dayrow"><b>${date(d, brief)}</b>${my.puzzles.daily.filter(q => q.day == d).map(q => link(q, LEVELS[q.level])).join('')}</div>`;
+// yesterday's if there's any left to do, and any other day this past week that was missed altogether
+function catchUp() {
+  const of = d => my.puzzles.daily.filter(q => q.day == d), days = [1, 2, 3, 4, 5, 6, 7].map(n => shift(today(), -n)).filter((d, i) => of(d).length && (i ? d >= START && of(d).every(q => !solved(q.id)) : of(d).some(q => !solved(q.id)))).slice(0, 3);
+  return days.length ? `<section class="block"><h2>Catch up</h2><div class="days">${days.map(dayRow).join('')}</div><p class="quiet">${days.every(d => d >= START) ? 'These still earn full points, and count towards your day streak.' : 'These were practice, so they don’t earn points.'} Older ones are under <a href="#past">Past</a>.</p></section>` : '';
+}
+
 function pagePast() {
-  const list = results(), mine = id => list.find(r => r.player == my.player.id && r.puzzle == id);
-  const link = (q, name) => { const r = mine(q.id), n = states()[q.id] && count(states()[q.id].map) > count(q.given); return `<a data-level="${q.level}" class="${r ? 'done' : ''}" href="#${q.id}">${name}<br>${r ? short(r.secs) : n ? 'Started' : ''}</a>`; };
   const days = [...new Set(my.puzzles.daily.map(q => q.day))].filter(d => d < today()).sort().reverse();
-  show(`<div class="pad"><section class="block"><h1>Past puzzles</h1>${days.length ? `<div class="days">${days.map(d => `<div class="dayrow"><b>${date(d, brief)}</b>${my.puzzles.daily.filter(q => q.day == d).map(q => link(q, LEVELS[q.level])).join('')}</div>`).join('')}</div>${today() >= START && days.at(-1) < START ? '<p class="quiet">The ones from 2026 were practice, so they don’t earn points.</p>' : ''}` : '<p>Each day’s puzzles move here at midnight.</p>'}</section>
+  show(`<div class="pad"><section class="block"><h1>Past puzzles</h1>${days.length ? `<div class="days">${days.map(dayRow).join('')}</div>${today() >= START && days.at(-1) < START ? '<p class="quiet">The ones from 2026 were practice, so they don’t earn points.</p>' : ''}` : '<p>Each day’s puzzles move here at midnight.</p>'}</section>
     <section class="block"><h2>The first ten</h2><p>From before the daily puzzles. They don’t earn points.</p><div class="ten">${my.puzzles.extras.map(q => link(q, q.name)).join('')}</div></section></div>`);
 }
 
