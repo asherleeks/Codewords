@@ -162,7 +162,7 @@ function pagePast() {
 
 function lesson() {
   const l = my.family?.learned, and = a => a.map(esc).join(', ').replace(/, ([^,]*)$/, ' and $1');
-  return `<section class="block"><h2>How the puzzles are picked</h2><p>Every week the site looks at how hard you all rated each puzzle, and how long you took compared with your usual, then picks the next set so that Gentle, Medium and Hard feel right to this family. ${l?.solves ? `This week’s used ${plural(l.solves, 'solve')} and ${plural(l.ratings, 'rating')}.` : 'It’s still going on guesswork, so please rate them.'}${l?.harder.length ? ` Harder for you than it expected: ${and(l.harder)}.` : ''}${l?.easier.length ? ` Easier: ${and(l.easier)}.` : ''} There are enough puzzles to last until ${date(my.puzzles.until)}.</p></section>`;
+  return `<section class="block"><h2>How the puzzles are picked</h2><p>Every week the site looks at how hard you all found each puzzle for its level, and how long you took compared with your usual, then picks the next set so that Gentle, Medium and Hard feel right to this family. ${l?.solves ? `This week’s used ${plural(l.solves, 'solve')} and ${plural(l.ratings, 'rating')}.` : 'It’s still going on guesswork, so please rate them.'}${l?.harder.length ? ` Harder for you than it expected: ${and(l.harder)}.` : ''}${l?.easier.length ? ` Easier: ${and(l.easier)}.` : ''} There are enough puzzles to last until ${date(my.puzzles.until)}.</p></section>`;
 }
 let allTime = false;
 function pageFamily() {
@@ -174,7 +174,7 @@ function pageFamily() {
     <p><b>${today() < START ? 'These are practice scores. Everyone starts again from 0 on 1 January.' : 'Scores count from 1 January 2027.'}</b></p>
     <p class="quiet">Gentle is worth 5 points, Medium 8 and Hard 12. Naming the theme adds 2. You lose 1 for each letter you check, right or wrong, 1 for each letter revealed and 1 for each wrong theme, but never go below 0. Checking a finished grid only costs you for the letters that are wrong. Then there are bonuses: 3 for the fastest solve with nothing revealed, 2 for the fastest theme (if you got it first time) and 2 for hiding the starters.</p></section>
     <section class="block"><h2>Your progress</h2>${mine.length ? `<div class="figs"><div><b>${mine.length}</b>solved</div><div><b>${streak(my.player.id, list)}</b>day streak</div>${Object.keys(LEVELS).map(v => `<div><b>${avg(mine.filter(r => find(r.puzzle).level == v))}</b>average, ${v}</div>`).join('')}</div>${mine.length > 2 ? `<svg id="chart" role="img" aria-label="Your solving times, oldest to newest"></svg><div class="keyline">${Object.entries(LEVELS).map(([k, v]) => `<span><i data-level="${k}"></i>${v}</span>`).join('')}</div>` : ''}` : '<p>Solve a daily puzzle and your times will build up here.</p>'}</section>
-    ${lesson()}${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Rated hardest: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
+    ${lesson()}${loved.length || rated.length ? `<section class="block"><h2>What everyone thought</h2>${loved.length ? `<p>Best loved: ${loved.slice(0, 3).map(([q, n]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${plural(n, 'vote')})`).join('; ')}</p>` : ''}${rated.length ? `<p>Hardest for their level: ${rated.slice(0, 3).map(([q, a]) => `<a href="#${q.id}">${esc(fullName(q))}</a> (${HARD[Math.round(a) - 1].toLowerCase()})`).join('; ')}</p>` : ''}</section>` : ''}</div>`);
   $('span').onclick = e => { const b = e.target.closest('button'); if (b) { allTime = b == $('span').lastChild; pageFamily(); } };
   if ($('chart')) chart(mine);
 }
@@ -264,6 +264,7 @@ const FAIR = {
   "Cooking": "Techniques, kitchen kit and things you make along the way, such as SIMMER and COLANDER. Not ingredients in general.",
   "Current affairs": "Words you’d hear on the news, such as BALLOT. No named people, parties or countries.",
   "Explorers": "Surnames of explorers by land, sea, ice and space, mostly ones that are ordinary words too, such as PARK and SCOTT.",
+  "Halloween": "Costumes, creatures, games and general spookiness, such as CAULDRON and WITCH. It only comes up in October.",
   "Literature": "Genres and technical terms, such as SONNET. Famous characters and one-word titles are in too.",
   "London": "Areas, stations, landmarks and London life, such as CAMDEN and MONUMENT.",
   "Maps and exploration": "Map-reading, ships and travel, such as COMPASS. No named explorers or countries.",
@@ -279,17 +280,23 @@ const FAIR = {
   "Politicians": "Surnames from any party, country or century, mostly ones that are ordinary words too, such as HOLT and REEVES.",
   "Psychology": "Feelings, conditions, experiments and parts of the brain, such as ILLUSION. No named psychologists.",
   "Rivers and coasts": "Landforms, boats and things people build by water, such as ESTUARY and SLUICE. No named rivers or seas.",
+  "Rock bands": "Bands, without “The” and mostly ones that are ordinary words too, such as EAGLES and MADNESS. Gig words, such as DRUMMER, are in as well.",
+  "Saints": "Saints’ names, and things to do with saints, such as PATRICK and SHRINE.",
   "Scientists": "Surnames, mostly ones that are ordinary words or units too, such as BANKS and KELVIN.",
   "Sea life": "Fish, mammals, shellfish, seaweed and their body parts, such as PORPOISE.",
   "Shakespeare’s characters": "First names, surnames, titles and nicknames from any of the plays, mostly ones that are ordinary words too, such as PUCK and PISTOL.",
+  "Star Wars": "Characters, planets, kit and film words, such as YODA and SENATE. Names are in.",
+  "The Bible": "Books, people, places and things from either Testament, such as PSALM and GOLIATH. Names are in.",
+  "The Olympics": "Sports, equipment, ceremonies, host cities and famous champions, such as ARCHERY and SYDNEY. Summer and winter.",
   "Trees and woodland": "Kinds of tree, parts of a tree, timber, and what lives in a wood, such as HAWTHORN.",
+  "US cities": "Cities and large towns, some of them ordinary words or better known somewhere else, such as MOBILE and SYRACUSE. No abbreviations or two-word names.",
   "Volcanoes and rocks": "Rocks, minerals, gemstones and eruptions, such as BASALT.",
   "Wine": "Grapes, regional wines, bottles and tasting words, such as MERLOT and CHIANTI.",
 };
 function fairGame(q) {
   const list = l => `<dl>${l.map(t => `<div><dt>${t}</dt><dd>${FAIR[t]}</dd></div>`).join('')}</dl>`, six = q?.options?.filter(t => FAIR[t]).sort() || [], rest = Object.keys(FAIR).filter(t => !six.includes(t));
   $('rules').innerHTML = `<div class="fair"><h2 id="rulestitle">What’s fair game?</h2>
-    <ul><li>Ordinary English words with British spelling, four to nine letters long.</li><li>No abbreviations, hyphens, apostrophes or two-word answers. Accents are left off.</li><li>No word comes up twice on the same day, and the six suspects always come from six different categories.</li><li>Gentle puzzles start you off with three letters, Medium with two and Hard with one. Each has only one answer, checked by computer.</li><li>Plain plurals and past tenses, such as CATS and WALKED, hardly ever come up.</li><li>Proper names only appear in Ancient Egypt, Astronomy, British history, Christmas, Literature, London, Mythology and the themes about people (artists, authors, composers, explorers, philosophers, politicians, scientists and Shakespeare’s characters). The puzzle tells you at the top if it has any.</li></ul>
+    <ul><li>Ordinary English words with British spelling, four to nine letters long.</li><li>No abbreviations, hyphens, apostrophes or two-word answers. Accents are left off.</li><li>No word comes up twice on the same day, and the six suspects always come from six different categories.</li><li>Gentle puzzles start you off with three letters, Medium with two and Hard with one. Each has only one answer, checked by computer.</li><li>Plain plurals and past tenses, such as CATS and WALKED, hardly ever come up.</li><li>Proper names only come up where the theme calls for them, such as Explorers, London or Star Wars. The puzzle tells you at the top if it has any, and the notes below say what to expect.</li></ul>
     ${six.length ? `<h3>The six suspects</h3>${list(six)}<details><summary>All the other themes</summary>${list(rest)}</details>` : list(rest)}
     <div class="row"><button class="btn go" id="gotit">Got it</button></div></div>`;
   $('rules').showModal(); $('rules').scrollTop = 0;
@@ -435,7 +442,7 @@ function won() {
   d.innerHTML = `<div class="win"><h2 id="wontitle" aria-label="Solved">${tiles('SOLVED')}</h2><p>${time(r.secs)}, with ${help}${r.bare && count(p.given) ? ' and no starters' : ''}.${scored(p) ? ` That’s ${plural(points(r, list), 'point')}.` : ''}</p>${scored(p) ? `<p class="sums">${parts(r, list).map(([n, w], i) => `<span>${i && n > 0 ? '+' : ''}${String(n).replace('-', '−')} ${w}</span>`).join('')}</p>` : ''}</div>
   <div class="more">
     ${THEME != null ? `<section><h3>${right() ? esc(hunch()) : tried.length ? esc(hunch()) : 'So what’s the theme?'}</h3>${right() ? '' : `<div class="themes" id="wonthemes">${themes()}</div>`}${right() && notesFor(p).length ? '<div class="row"><button class="btn plain" data-why>Why these words?</button></div>' : ''}</section>` : ''}
-    <section><h3>How hard was it?</h3><div class="pick" id="rate">${HARD.map((h, i) => `<button data-h="${i + 1}" aria-pressed="${rec?.hard == i + 1}">${h}</button>`).join('')}</div></section>
+    <section><h3>${p.day ? `How hard was it for a ${LEVELS[p.level]}?` : 'How hard was it?'}</h3><div class="pick" id="rate">${HARD.map((h, i) => `<button data-h="${i + 1}" aria-pressed="${rec?.hard == i + 1}">${h}</button>`).join('')}</div></section>
     <section><h3>${solvers.length > 1 ? 'The family so far' : 'You’re the first to solve it'}</h3>${solvers.length > 1 ? `<ol class="rank">${solvers.map(r => `<li><b>${esc(who(r.player))}</b><span>${time(r.secs)}</span>${scored(p) ? `<span>${plural(points(r, list), 'point')}</span>` : '<span></span>'}</li>`).join('')}</ol>${quick >= 0 ? `<p>Quickest to the theme: ${solvers.filter(r => r.guesses == 1 && r.themed == quick).map(r => esc(who(r.player))).join(' and ')}, at ${short(quick)}.</p>` : ''}` : ''}<div class="row"><a class="btn plain" href="#routes-${p.id}">Compare routes</a><button class="btn plain" id="share">Share</button></div></section>
     <div class="row">${next ? `<a class="btn go" href="#${next.id}">Next: ${LEVELS[next.level]}</a>` : `<a class="btn go" href="${$('back').getAttribute('href')}">${$('back').textContent}</a>`}<button class="btn plain" id="shut">Look at the grid</button></div>
   </div>`;

@@ -146,7 +146,7 @@ export class Family extends DurableObject {
     const at = new Map(this.sql.exec('SELECT day, level, n FROM schedule').toArray().map(s => [idOf(s), s])), out = [];
     for (const r of this.sql.exec('SELECT player, puzzle, secs, revealed, wrong, bare, hard FROM result ORDER BY at').toArray()) {
       const o = old.get(r.puzzle), s = at.get(r.puzzle), p = s && pool.get(s.n); if (r.bare || (!o && !p)) continue;     // without starters it's a different puzzle
-      out.push({ player: r.player, theme: (o || p).theme, facts: o ? o.facts : p.starts[STARTERS[s.level]].facts, hard: r.hard, secs: r.secs + 60 * r.revealed + 30 * r.wrong });
+      out.push({ player: r.player, theme: (o || p).theme, level: !o ? s.level : o.day && o.level, facts: o ? o.facts : p.starts[STARTERS[s.level]].facts, hard: r.hard, secs: r.secs + 60 * r.revealed + 30 * r.wrong });
     }
     return out;
   }
@@ -154,7 +154,7 @@ export class Family extends DurableObject {
     const at = new Map(this.sql.exec('SELECT day, level, n FROM schedule').toArray().map(s => [idOf(s), s])), name = new Map(this.sql.exec('SELECT id, name FROM player').toArray().map(p => [p.id, p.name]));
     return this.sql.exec('SELECT * FROM result ORDER BY at').toArray().map(r => {
       const o = old.get(r.puzzle), s = at.get(r.puzzle), p = s && pool.get(s.n), f = r.bare ? {} : o ? o.facts : p?.starts[STARTERS[s.level]].facts || {};
-      return { person: name.get(r.player), puzzle: r.puzzle, level: o ? o.level : s?.level, theme: (o || p)?.theme, rating: r.hard || '', seconds: r.secs, letters_checked: Math.max(r.checked, r.wrong), wrong_letters: r.wrong, revealed: r.revealed, starters_hidden: r.bare, theme_guesses: r.guesses || '', wrong_themes: r.misses, theme_seconds: r.themed < 0 ? '' : r.themed, finished: new Date(r.at).toISOString(), predicted_steps: f.steps ?? '', starters: f.starters ?? '', squares_filled: f.filled ?? '', word_rarity: f.rare ?? '', pattern: f.shape ?? '' };
+      return { person: name.get(r.player), puzzle: r.puzzle, level: o ? o.level : s?.level, theme: (o || p)?.theme, rating_for_its_level: r.hard || '', seconds: r.secs, letters_checked: Math.max(r.checked, r.wrong), wrong_letters: r.wrong, revealed: r.revealed, starters_hidden: r.bare, theme_guesses: r.guesses || '', wrong_themes: r.misses, theme_seconds: r.themed < 0 ? '' : r.themed, finished: new Date(r.at).toISOString(), predicted_steps: f.steps ?? '', starters: f.starters ?? '', squares_filled: f.filled ?? '', word_rarity: f.rare ?? '', pattern: f.shape ?? '' };
     });
   }
   learned() {                         // for the family page: what's been harder or easier than it looked

@@ -3,7 +3,10 @@
 
 export const LEVELS = ['gentle', 'medium', 'hard'], STARTERS = { gentle: 3, medium: 2, hard: 1 };
 export const SPARE = 14;                                  // leave this many unused, or the last weeks have no real choice
-const TARGET = { gentle: 2, medium: 3, hard: 4 };        // on the 1 to 5 scale people rate with: Easy, About right, Hard
+// How hard each level should be, one step apart. People rate a puzzle against what they'd expect of its level, so
+// "about right" for a Gentle is a 2 here, and "easy" for a Hard is a 3.
+const TARGET = { gentle: 2, medium: 3, hard: 4 };
+export const absolute = (rating, level) => level ? TARGET[level] + rating - 3 : rating;   // the first ten had no level to judge them by
 
 /* ---------- themes that belong together ---------- */
 
@@ -12,11 +15,15 @@ const GROUPS = {
   earth: ['Mountains and ice', 'Rivers and coasts', 'Volcanoes and rocks', 'Maps and exploration', 'Sea life', 'Explorers'],
   ancient: ['Ancient Egypt', 'Ancient Greece', 'Ancient Rome', 'British history', 'Mythology'],
   britain: ['British history', 'London'],
+  places: ['London', 'US cities', 'Maps and exploration'],
   leisure: ['Cocktails', 'Wine', 'Poker', 'Cooking', 'Christmas'],
+  festivals: ['Christmas', 'Halloween'],
+  religion: ['The Bible', 'Saints', 'Christmas'],
+  popular: ['Star Wars', 'Rock bands', 'The Olympics'],
   society: ['Political economy', 'Current affairs', 'Politicians', 'British history'],
   ideas: ['Philosophy', 'Philosophers', 'Psychology'],
   science: ['Biology', 'Chemistry', 'Physics', 'Maths', 'Scientists', 'Astronomy'],
-  arts: ['Ballet', 'Literature', 'Authors', 'Composers', 'Artists', 'Musical terms', 'Architecture', 'Shakespeare’s characters'],
+  arts: ['Ballet', 'Literature', 'Authors', 'Composers', 'Artists', 'Musical terms', 'Architecture', 'Shakespeare’s characters', 'Rock bands'],
   people: ['Scientists', 'Philosophers', 'Authors', 'Composers', 'Artists', 'Politicians', 'Explorers', 'Shakespeare’s characters'],
 };
 export const THEMES = [...new Set(Object.values(GROUPS).flat())].sort();
@@ -34,9 +41,11 @@ const CLOSE = new Set([
   'Musical terms|Composers', 'Musical terms|Ballet', 'Mythology|Ancient Greece', 'Mythology|Ancient Rome',
   'Mythology|Ancient Egypt', 'Mythology|Astronomy', 'Astronomy|Physics', 'Anatomy|Biology',
   'Cooking|Wine', 'Cooking|Cocktails', 'Explorers|Maps and exploration', 'London|British history', 'London|Architecture',
+  'The Bible|Saints', 'The Bible|Christmas', 'Saints|Christmas', 'Rock bands|Musical terms', 'Rock bands|Composers',
+  'US cities|Politicians', 'US cities|Explorers', 'US cities|London', 'The Olympics|Ancient Greece', 'Halloween|Mythology', 'Star Wars|Astronomy',
 ].flatMap(p => [p, p.split('|').reverse().join('|')]));
-// Christmas is only for December and the twelve days after
-export const inSeason = (theme, day) => theme != 'Christmas' || day.slice(5) >= '12-01' || day.slice(5) <= '01-06';
+// Christmas is only for December and the twelve days after, and Halloween only for October
+export const inSeason = (theme, day) => { const d = day.slice(5); return theme == 'Christmas' ? d >= '12-01' || d <= '01-06' : theme == 'Halloween' ? d >= '10-01' && d <= '10-31' : true; };
 export const close = (a, b) => CLOSE.has(a + '|' + b);
 
 /* ---------- small tools ---------- */
@@ -67,12 +76,12 @@ function solve(A, b) {                // plain Gaussian elimination
 const facts = f => [1, (f.steps - 10.5) / 2.5, f.starters - 2, (f.filled - .2) / .1, (f.rare - .22) / .1, (f.shape - 5) / 2];
 const START = [3, .95, 0, 0, 0, 0], FIRM = [3, 6, 10, 10, 10, 10];   // where it starts from, and how much evidence it takes to shift it
 
-// results: [{ player, facts, theme, hard (1-5 or 0), secs }]
+// results: [{ player, facts, theme, level (if it was shown), hard (1-5 against its level, or 0), secs }]
 export function learn(results) {
   const seen = [], pace = {};
   for (const r of results) (pace[r.player] ??= []).push(Math.log2(r.secs));
   for (const r of results) {
-    if (r.hard) seen.push({ ...r, y: r.hard, weight: 1 });
+    if (r.hard) seen.push({ ...r, y: absolute(r.hard, r.level), weight: 1 });
     const l = pace[r.player];
     if (l.length >= 4) {              // how long it took, compared with that person's usual
       const m = l.reduce((a, b) => a + b) / l.length, sd = Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length) || 1;

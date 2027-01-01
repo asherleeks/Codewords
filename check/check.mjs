@@ -98,7 +98,7 @@ while (fit().length >= 21 + SPARE) {
   const days = []; for (let d = day; d <= add(monday(day), 6); d = add(d, 1)) days.push(d);
   const week = plan(days, stock.filter(p => days.some(d => inSeason(p.theme, d))), past, learn([])).map(s => ({ ...s, ...bank.pool.find(p => p.n == s.n) }));
   for (const s of week) {
-    if (!s.options.every(o => inSeason(o, s.day))) wrong.push(`${s.day}: Christmas out of season`);
+    if (!s.options.every(o => inSeason(o, s.day))) wrong.push(`${s.day}: a theme out of season`);
     if (s.options.length != 6 || !s.options.includes(s.theme)) wrong.push(`${s.day}: the suspects aren’t right`);
     for (const q of [...past, ...week]) if (q != s && q.day <= s.day) {
       const same = q.words.filter(w => s.words.includes(w));
