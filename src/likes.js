@@ -22,10 +22,10 @@ const TRAITS = [
 ];
 // what each family of themes is called, and themes the site doesn't have yet that would suit someone who likes it
 const KINDS = {
-  living: ['living things', ['Insects', 'Dinosaurs', 'Flowers', 'Dogs']], earth: ['the natural world', ['Weather', 'Deserts', 'Islands']],
+  living: ['living things', ['Flowers', 'Fungi', 'Dogs']], earth: ['the natural world', ['Weather', 'Deserts', 'Islands']],
   ancient: ['the ancient world', ['Vikings', 'The Aztecs and Maya', 'Archaeology']], britain: ['Britain', ['Kings and queens', 'British towns', 'Scotland']],
   places: ['places', ['Capital cities', 'Countries', 'Paris']], leisure: ['food, drink and games', ['Cheese', 'Chess', 'Gardening']],
-  darwin: ['Darwin and exploration', ['Fossils', 'The Galápagos', 'Alfred Russel Wallace']], war: ['war and armies', ['Castles', 'The Second World War']],
+  darwin: ['Darwin and exploration', ['The Galápagos', 'Alfred Russel Wallace']], war: ['war and armies', ['Castles', 'The Second World War']],
   festivals: ['festivals', ['Easter', 'Bonfire Night']], religion: ['religion', ['Buddhism', 'Monasteries']], popular: ['popular culture', ['James Bond', 'Doctor Who', 'Football']],
   society: ['politics and society', ['The law', 'Spies', 'Journalism']], ideas: ['ideas', ['Language', 'Anthropology', 'Logic']],
   science: ['science', ['Medicine', 'Computing', 'Space travel']], arts: ['the arts', ['Opera', 'Poetry', 'Film']], people: ['people', ['Poets', 'Inventors', 'Kings and queens']],

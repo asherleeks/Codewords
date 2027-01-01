@@ -11,8 +11,8 @@ export const absolute = (rating, level) => level ? TARGET[level] + rating - 3 : 
 /* ---------- themes that belong together ---------- */
 
 export const GROUPS = {
-  living: ['Birds', 'Sea life', 'Trees and woodland', 'Biology', 'Anatomy', 'British wildlife'],
-  earth: ['Mountains and ice', 'Rivers and coasts', 'Volcanoes and rocks', 'Maps and exploration', 'Sea life', 'Explorers', 'The Voyage of the Beagle'],
+  living: ['Birds', 'Sea life', 'Trees and woodland', 'Biology', 'Anatomy', 'British wildlife', 'Insects', 'Dinosaurs and fossils'],
+  earth: ['Mountains and ice', 'Rivers and coasts', 'Volcanoes and rocks', 'Maps and exploration', 'Sea life', 'Explorers', 'The Voyage of the Beagle', 'Dinosaurs and fossils'],
   ancient: ['Ancient Egypt', 'Ancient Greece', 'Ancient Rome', 'British history', 'Mythology'],
   britain: ['British history', 'London'],
   places: ['London', 'US cities', 'Vancouver', 'Maps and exploration'],
@@ -48,7 +48,8 @@ const CLOSE = new Set([
   'Motown|Rock bands', 'Motown|Musical terms', 'Motown|Composers', 'The Lord of the Rings|Star Wars', 'The Lord of the Rings|Literature',
   'The Lord of the Rings|Authors', 'The Lord of the Rings|Mythology', 'Darwin’s favourite words|The Voyage of the Beagle', 'Darwin’s favourite words|Biology', 'Darwin’s favourite words|Scientists',
   'The Voyage of the Beagle|Explorers', 'The Voyage of the Beagle|Maps and exploration', 'The Voyage of the Beagle|Sea life', 'British wildlife|Birds', 'British wildlife|Trees and woodland',
-  'British wildlife|Biology', 'British wildlife|Sea life', 'Vancouver|US cities', 'Vancouver|London', 'Vancouver|Explorers', 'Military terms|Ancient Rome',
+  'British wildlife|Biology', 'British wildlife|Sea life', 'Insects|British wildlife', 'Insects|Biology', 'Insects|Darwin’s favourite words', 'Dinosaurs and fossils|Volcanoes and rocks', 'Dinosaurs and fossils|Biology',
+  'Dinosaurs and fossils|Darwin’s favourite words', 'Vancouver|US cities', 'Vancouver|London', 'Vancouver|Explorers', 'Military terms|Ancient Rome',
 ].flatMap(p => [p, p.split('|').reverse().join('|')]));
 // Christmas is only for December and the twelve days after, and Halloween only for October
 export const inSeason = (theme, day) => { const d = day.slice(5); return theme == 'Christmas' ? d >= '12-01' || d <= '01-06' : theme == 'Halloween' ? d >= '10-01' && d <= '10-31' : true; };
